@@ -103,3 +103,30 @@ sin enlace, propiedad de root y sin escritura para grupo u otros. La antigüedad
 las fechas futuras y los fallos posteriores siguen generando los avisos
 correspondientes. La marca no sustituye una consulta fallida del historial ni
 se crea artificialmente para corregir el informe.
+
+## Supervisión del cierre de puertos
+
+El controlador intenta cerrar tanto TCP como UDP aunque falle una de las reglas
+de UFW, y siempre intenta retirar UPnP aunque falle el firewall. Si cualquiera
+de esas operaciones falla no declara un cierre completo.
+
+El servicio mantiene un estado reciente en
+`/run/fumetaos-transmission-ports/status.json`, sin credenciales ni nombres de
+torrents. FumetaOS Doctor comprueba que el servicio esté activo y que la última
+iteración correcta tenga menos de 90 segundos. Una interrupción planificada se
+identifica como tal, pero no se presenta como una comprobación correcta.
+Este indicador no sustituye una consulta independiente del router o firewall.
+
+## Wi-Fi desactivado en el servidor por cable
+
+El servidor utiliza Ethernet con el controlador `tg3`. Se desactiva únicamente
+el controlador Wi-Fi Broadcom `b43` mediante
+`/etc/modprobe.d/90-fumetaos-wifi-off.conf`, se actualiza el initramfs y se retira
+el módulo de la sesión actual. Los avisos de firmware ya registrados permanecen
+en el diario. Esto no corrige los avisos independientes de KHO o DMAR del arranque.
+
+La copia de `config/modprobe.d/90-fumetaos-wifi-off.conf` es una referencia
+específica de esta instalación y no se aplica automáticamente a otros equipos.
+Para volver a habilitar este Wi-Fi, retirar ese archivo de `/etc/modprobe.d`,
+actualizar el initramfs y cargar `b43`; el firmware apropiado seguirá siendo
+necesario para que funcione.

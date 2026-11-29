@@ -2,15 +2,32 @@
 """Open peer forwarding only while Transmission has active/queued downloads."""
 import base64
 import json
+import os
+import pathlib
 import signal
 import subprocess
 import sys
 import threading
+import tempfile
+import time
 import urllib.error
 import urllib.request
 
 RULE = ['allow', 'in', 'on', 'br0', 'to', '192.168.1.3', 'port', '51413']
 COMMENT = ['comment', 'FumetaOS Transmission host']
+STATUS = pathlib.Path('/run/fumetaos-transmission-ports/status.json')
+
+
+def write_status(ok, planned=False):
+    fd, name = tempfile.mkstemp(prefix='.status-', dir=STATUS.parent)
+    try:
+        os.fchmod(fd, 0o644)
+        with os.fdopen(fd, 'w') as stream:
+            json.dump({'ok': ok, 'planned': planned, 'checked_at': time.time()}, stream)
+        os.replace(name, STATUS)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
 
 
 def recovery_running():
@@ -71,6 +88,7 @@ class Controller:
         if self.firewall == enabled and not force:
             return
         existing = subprocess.check_output(['ufw', 'show', 'added'], text=True, timeout=10)
+        errors = []
         for proto in ('tcp', 'udp'):
             if not enabled and not any('51413' in line and 'proto ' + proto in line
                                        and 'FumetaOS Transmission host' in line
@@ -78,12 +96,17 @@ class Controller:
                 continue
             rule = RULE + ['proto', proto] + COMMENT
             args = ['ufw'] + (rule if enabled else ['--force', 'delete'] + rule)
-            result = subprocess.run(args, stdout=subprocess.DEVNULL,
-                                    stderr=subprocess.DEVNULL, timeout=20)
-            if enabled and result.returncode:
-                raise RuntimeError('No se pudo abrir el puerto en UFW')
-            if not enabled and result.returncode:
-                raise RuntimeError('No se pudo cerrar el puerto en UFW')
+            try:
+                result = subprocess.run(args, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, timeout=20)
+                if result.returncode:
+                    raise RuntimeError('No se pudo cambiar el puerto en UFW')
+            except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+                errors.append(error)
+                if enabled:
+                    break
+        if errors:
+            raise RuntimeError('No se completaron todas las reglas de UFW') from errors[0]
         self.firewall = enabled
 
     def apply(self, enabled):
@@ -101,8 +124,18 @@ class Controller:
 
     def close(self):
         # Firewall first: protect the host even if the RPC is unavailable.
-        self.set_firewall(False, force=True)
-        self.rpc('session-set', {'port-forwarding-enabled': False})
+        errors = []
+        try:
+            self.set_firewall(False, force=True)
+        except Exception as error:
+            errors.append(error)
+        # Always try UPnP as well, even when a firewall command fails.
+        try:
+            self.rpc('session-set', {'port-forwarding-enabled': False})
+        except Exception as error:
+            errors.append(error)
+        if errors:
+            raise RuntimeError('No se ha confirmado el cierre completo') from errors[0]
 
     def step(self):
         result = self.rpc('torrent-get', {'fields': [
@@ -123,6 +156,7 @@ def main():
         while not stopped.is_set():
             try:
                 controller.step()
+                write_status(True)
                 last_error = None
             except Exception as error:
                 try:
@@ -130,6 +164,7 @@ def main():
                 except Exception:
                     pass
                 planned = recovery_running()
+                write_status(False, planned)
                 message = 'recovery' if planned else type(error).__name__
                 if message != last_error:
                     if planned:

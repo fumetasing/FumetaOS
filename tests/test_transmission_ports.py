@@ -83,3 +83,35 @@ class PortLifecycleTests(unittest.TestCase):
             c.close()
         self.assertFalse(c.firewall)
         self.assertEqual(c.actions, [('firewall', False)])
+
+    def test_firewall_failure_does_not_prevent_upnp_close(self):
+        c = FakeController(enabled=True)
+        c.set_firewall = mock.Mock(side_effect=RuntimeError('UFW failed'))
+        with self.assertRaises(RuntimeError):
+            c.close()
+        self.assertFalse(c.enabled)
+        self.assertIn(('upnp', False), c.actions)
+
+    def test_both_protocols_are_attempted_when_first_close_fails(self):
+        c = ports.Controller()
+        existing = '\n'.join(
+            'ufw allow port 51413 proto ' + proto + ' comment FumetaOS Transmission host'
+            for proto in ('tcp', 'udp'))
+        with mock.patch.object(ports.subprocess, 'check_output', return_value=existing), \
+             mock.patch.object(ports.subprocess, 'run', side_effect=[
+                 mock.Mock(returncode=1), mock.Mock(returncode=0)]) as command:
+            with self.assertRaises(RuntimeError):
+                c.set_firewall(False, force=True)
+        self.assertEqual(command.call_count, 2)
+
+    def test_timeout_on_first_protocol_does_not_prevent_second_close(self):
+        c = ports.Controller()
+        existing = '\n'.join(
+            'ufw allow port 51413 proto ' + proto + ' comment FumetaOS Transmission host'
+            for proto in ('tcp', 'udp'))
+        with mock.patch.object(ports.subprocess, 'check_output', return_value=existing), \
+             mock.patch.object(ports.subprocess, 'run', side_effect=[
+                 ports.subprocess.TimeoutExpired('ufw', 20), mock.Mock(returncode=0)]) as command:
+            with self.assertRaises(RuntimeError):
+                c.set_firewall(False, force=True)
+        self.assertEqual(command.call_count, 2)

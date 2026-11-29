@@ -55,6 +55,11 @@ docker_firewall_active() {
 		sudo -n /opt/fumetaos/bin/fumetaos-docker-firewall-status >/dev/null 2>&1
 }
 
+transmission_ports_healthy() {
+	systemctl is-active --quiet fumetaos-transmission-ports.service || return 1
+	python3 -B "$CORE_DIR/transmission-ports-status.py"
+}
+
 nightly_chain_configured() {
 	local timer
 
@@ -133,6 +138,10 @@ echo
 check "Firewall UFW" firewall_active
 check "Protección Docker" docker_firewall_active
 check "Registro CasaOS" casaos_journal_access
+
+if [ -f "$CORE_DIR/transmission-ports-status.py" ]; then
+	check "Control automático de puertos de Transmission" transmission_ports_healthy
+fi
 
 echo
 echo "⚙️ Servicios"

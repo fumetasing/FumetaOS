@@ -1,5 +1,12 @@
 # FumetaOS Changelog
 
+## v2.4.67
+
+- Intenta cerrar tanto TCP como UDP aunque falle una regla de UFW y mantiene el intento de retirar UPnP aunque falle el firewall.
+- Añade un estado reciente del controlador de puertos, sin credenciales, para que Doctor detecte comprobaciones fallidas o interrumpidas aunque el proceso siga activo.
+- Documenta la desactivación local del Wi-Fi Broadcom del servidor por cable. La configuración de referencia no se aplica automáticamente a otros equipos.
+- Amplía la batería a 103 pruebas Python y conserva los 24 escenarios Bash.
+
 ## v2.4.66
 
 - Aplaza la limpieza de Transmission durante la copia de recuperación y contempla que la copia comience durante una consulta. Los errores reales fuera de las copias siguen notificándose.
