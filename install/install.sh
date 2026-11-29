@@ -214,6 +214,12 @@ instalar() {
 	echo "🔄 Recargando systemd"
 	systemctl daemon-reload
 
+	# UPnP y firewall abiertos solo mientras haya descargas pendientes.
+	if [ -f "$BASE/core/transmission-ports.py" ] &&
+		[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' transmission 2>/dev/null)" = host ]; then
+		systemctl enable --now fumetaos-transmission-ports.service || exit 20
+	fi
+
 	# Recuperación exclusiva de Jellyfin tras montajes tardíos al arrancar.
 	if [ -f "$BASE/bin/fumetaos-jellyfin-mount-guard" ] &&
 		systemctl cat fumetaos-jellyfin-mount-guard.service >/dev/null 2>&1; then

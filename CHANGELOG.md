@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.65
+
+- Controla UPnP y las reglas de entrada de Transmission según sus descargas: abre para descargas activas o en cola y cierra cuando terminan o quedan pausadas. Comprueba el estado cada 15 segundos y trata de cerrar el acceso si falla la consulta.
+- Conserva el controlador como servicio al instalar o actualizar una instalación con Transmission en red host.
+- Añade pruebas del ciclo de apertura y cierre y documenta los ajustes locales de Samba, el WD USB y FileZilla, sin publicar credenciales ni configuraciones privadas.
+
 ## v2.4.64
 
 - Muestra las actualizaciones de Jellyfin, Transmission, FileZilla, AdGuard Home y CasaOS en naranja.

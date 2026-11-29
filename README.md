@@ -11,6 +11,7 @@ La versión se lee de `VERSION`. El nombre utilizado en las publicaciones es
 
 - [Arquitectura de FumetaOS](docs/ARQUITECTURA.md).
 - [Recuperación y migración](docs/RECUPERACION.md).
+- [Ajustes locales del servidor](docs/AJUSTES-SERVIDOR.md).
 - [Historial de cambios](CHANGELOG.md).
 
 La guía describe el código y las dependencias. El inventario de cada servidor

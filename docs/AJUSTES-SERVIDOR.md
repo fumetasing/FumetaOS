@@ -1,0 +1,80 @@
+# Ajustes locales del servidor
+
+Estado validado el 29 de noviembre de 2026. Estos ajustes describen esta
+instalación; clonar el repositorio no modifica CasaOS, Samba, UDisks ni los Compose
+privados. Las contraseñas, tokens y variables privadas no se incluyen aquí.
+
+## Transmission: puertos solo durante descargas
+
+Transmission utiliza la red `host` de Docker, conservando su imagen, configuración
+y carpetas. Esto permite descubrir UPnP del router en la LAN. El panel RPC del
+puerto 9091 está protegido por UFW: red local y Tailscale; no se abre en el router.
+
+`fumetaos-transmission-ports.service` consulta la sesión cada 15 segundos. Abre
+UPnP y las reglas UFW identificadas como `FumetaOS Transmission host` solo si hay
+una descarga activa o en cola. Cierra las asignaciones al terminar, cuando solo
+quedan torrents compartiendo o si todas las descargas están pausadas. Las
+comprobaciones de metadatos pendientes también se consideran descarga.
+
+El controlador utiliza `br0`, la dirección local `192.168.1.3` y el puerto 51413
+TCP/UDP. No es una configuración universal: adaptar esos valores antes de usarlo
+en otro servidor. Las credenciales se leen del entorno privado del contenedor en
+memoria y no se imprimen. Al detener el controlador se intenta cerrar primero
+el firewall y después UPnP. Si falla la consulta se intenta el mismo cierre; un
+fallo de UFW requiere atención y no puede considerarse un cierre garantizado.
+
+El intervalo de 15 segundos es entre consultas; tiempos de respuesta y errores
+pueden retrasar la actuación. Mantener el servicio y UFW activos. El cambio a
+red host reduce el aislamiento de red del contenedor. No sustituye las reglas
+de acceso del host ni verifica por sí solo accesibilidad desde Internet.
+
+La descarga oficial de Ubuntu se completó y se comprobó con SHA-256. Se verificaron
+las asignaciones UPnP TCP/UDP y su retirada con la sesión sin descargas. El ciclo
+completo del controlador se cubre además mediante pruebas simuladas.
+
+## WD USB: evitar consultas incompatibles de UDisks
+
+El WD Elements contiene las particiones Data WD y Time Machine WD. Las consultas
+SMART de UDisks coincidían con errores CHECK POWER MODE y reinicios del enlace USB.
+Se instaló esta regla específica en
+`/etc/udev/rules.d/99-fumetaos-wd-udisks.rules`:
+
+```udev
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL}=="WDC_WD100EZAZ-11TDBA0_4DGZ2E1Z", ENV{ID_ATA_SMART_ACCESS}="none"
+```
+
+Solo retira ese sondeo de UDisks: las comprobaciones SMART de FumetaOS y
+smartmontools conservan su configuración. Las interfaces que usan UDisks pueden
+dejar de mostrar los datos SMART de ese disco. El reposo sigue a cargo de
+`hd-idle-wd.service`. Tras el ajuste y las pruebas no se observaron nuevos
+reinicios USB en el periodo revisado; no es una certificación de salud física.
+
+## Samba y macOS
+
+Se añadió `fruit:nfs_aces = no` en una sección global de `/etc/samba/smb.conf`.
+Desactiva la consulta y modificación especial de modos Unix mediante NFS ACEs
+por clientes Mac. No cambia los permisos ni las ACL existentes del disco.
+No equivale a preservar la capacidad de ejecutar chmod desde el Mac: los archivos
+nuevos siguen las máscaras, permisos y ACL del servidor.
+
+Después de reconectar SMB pasaron las pruebas de escritura, lectura, renombrado
+y comparación de datos desde el servidor en Multimedia, PS4 & PS5 y Data WD,
+sin reproducir el aviso `unpack_canon_ace: no security info sent` en esas pruebas.
+No se ha reducido el nivel de registro para ocultarlo.
+
+## FileZilla
+
+El Compose privado de CasaOS conserva estos montajes con lectura y escritura:
+
+- `/DATA/AppData/filezilla/config` → `/config`.
+- `/mnt/datos` → `/datos`.
+- `/mnt/data-wd` → `/data-wd`, de tipo bind y sin crear automáticamente la ruta.
+
+El registro Docker usa `json-file`, `max-size: "10m"` y `max-file: "3"`.
+La aplicación quedó saludable tras recrearla con la misma imagen. El montaje
+Data WD no sustituye los permisos del sistema de archivos.
+
+## Registros de Ubuntu
+
+Se conserva el límite de 1 GB en `90-fumetaos.conf`, con reserva de 2 GB libres.
+La prueba temporal de 500 MB se revirtió y no se publicó como cambio de versión.

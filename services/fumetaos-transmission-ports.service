@@ -1,0 +1,17 @@
+[Unit]
+Description=Puertos de Transmission solo durante las descargas
+After=docker.service ufw.service network-online.target
+Requires=docker.service ufw.service
+PartOf=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B /opt/fumetaos/core/transmission-ports.py
+ExecStopPost=/usr/bin/python3 -B /opt/fumetaos/core/transmission-ports.py --close
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=60
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
