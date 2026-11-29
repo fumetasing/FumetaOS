@@ -1,0 +1,3 @@
+# Consultar nombres de usuarios sin ampliar permisos de escritura.
+/etc/nsswitch.conf r,
+/etc/passwd r,

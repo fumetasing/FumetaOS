@@ -13,6 +13,17 @@ RULE = ['allow', 'in', 'on', 'br0', 'to', '192.168.1.3', 'port', '51413']
 COMMENT = ['comment', 'FumetaOS Transmission host']
 
 
+def recovery_running():
+    try:
+        state = subprocess.check_output(
+            ['systemctl', 'show', 'fumetaos-recovery-backup.service',
+             '-p', 'ActiveState', '--value'],
+            text=True, stderr=subprocess.DEVNULL, timeout=5).strip()
+        return state in ('active', 'activating', 'deactivating')
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def needs_ports(torrents):
     return any(t['status'] in (3, 4) and
                (t['leftUntilDone'] > 0 or t.get('metadataPercentComplete', 1) < 1)
@@ -118,10 +129,15 @@ def main():
                     controller.close()
                 except Exception:
                     pass
-                message = type(error).__name__
+                planned = recovery_running()
+                message = 'recovery' if planned else type(error).__name__
                 if message != last_error:
-                    print('Error consultando Transmission; se intenta cerrar el puerto. ' + message,
-                          flush=True)
+                    if planned:
+                        print('Copia de recuperación en curso; se intenta mantener los puertos cerrados.',
+                              flush=True)
+                    else:
+                        print('Error consultando Transmission; se intenta cerrar el puerto. ' + message,
+                              flush=True)
                 last_error = message
             stopped.wait(15)
     finally:

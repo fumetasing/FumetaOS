@@ -1,6 +1,7 @@
 import importlib.util
 import pathlib
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location(
     'transmission_ports', pathlib.Path(__file__).resolve().parents[1] / 'core/transmission-ports.py')
@@ -32,6 +33,18 @@ class FakeController(ports.Controller):
 
 
 class PortLifecycleTests(unittest.TestCase):
+    def test_recovery_startup_is_a_planned_interruption(self):
+        with mock.patch.object(ports.subprocess, 'check_output', return_value='activating\n'):
+            self.assertTrue(ports.recovery_running())
+
+    def test_finished_recovery_does_not_hide_a_real_error(self):
+        with mock.patch.object(ports.subprocess, 'check_output', return_value='inactive\n'):
+            self.assertFalse(ports.recovery_running())
+
+    def test_unavailable_systemctl_does_not_hide_a_real_error(self):
+        with mock.patch.object(ports.subprocess, 'check_output', side_effect=FileNotFoundError):
+            self.assertFalse(ports.recovery_running())
+
     def test_complete_or_paused_does_not_open(self):
         for status, left in [(0, 100), (5, 0), (6, 0), (4, 0)]:
             self.assertFalse(ports.needs_ports([{'status': status, 'leftUntilDone': left}]))

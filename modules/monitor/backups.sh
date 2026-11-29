@@ -28,6 +28,21 @@ RECOVERY="fumetaos-recovery-backup.service"
 GENERAL="fumetaos-mac-backup.service"
 VERIFY="fumetaos-recovery-verify.service"
 NIGHTLY_TIMER="fumetaos-nightly.timer"
+VERIFY_STAMP="/var/lib/fumetaos/nightly-verify-last-success"
+
+verificacion_persistente() {
+	local datos owner mode timestamp
+	[ -f "$VERIFY_STAMP" ] && [ ! -L "$VERIFY_STAMP" ] || return 1
+	datos=$(stat -c '%u:%a:%Y' -- "$VERIFY_STAMP") || return 1
+	IFS=: read -r owner mode timestamp <<<"$datos"
+	[ "$owner" = 0 ] || return 1
+	case "$mode" in
+	400 | 440 | 444 | 600 | 640 | 644) ;;
+	*) return 1 ;;
+	esac
+	[[ "$timestamp" =~ ^[0-9]+$ ]] && [ "$timestamp" -gt 0 ] || return 1
+	printf '%s000000\n' "$timestamp"
+}
 
 elevar_error() {
 	if [ "$1" -gt "$ERROR" ]; then
@@ -128,6 +143,13 @@ leer_servicio() {
 			MESSAGE_ID=be02cf6855d2428ba40df7e9d022f03d \
 			MESSAGE_ID=d9b373ed55a64feb8242e02dbe79a49c
 	) || HISTORY[$idx]=0
+
+	# El diario puede haber rotado antes de la siguiente verificación semanal.
+	# Mantener la detección de fallos posteriores y las consultas incompletas.
+	if [ "$unit" = "$VERIFY" ] && [ "${HISTORY[$idx]}" = 1 ] &&
+		[ "${OK[$idx]:-0}" -eq 0 ]; then
+		OK[$idx]=$(verificacion_persistente) || OK[$idx]=""
+	fi
 }
 
 leer_timer() {

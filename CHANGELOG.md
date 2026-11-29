@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## v2.4.66
+
+- Aplaza la limpieza de Transmission durante la copia de recuperación y contempla que la copia comience durante una consulta. Los errores reales fuera de las copias siguen notificándose.
+- El controlador de puertos distingue las pausas planificadas por las copias, manteniendo el intento de cierre del firewall y de UPnP.
+- El monitor de copias usa la marca persistente de verificación semanal si su evento de éxito ya no está en el diario. Rechaza marcas no fiables y conserva los avisos por antigüedad, fechas futuras, errores de historial y fallos posteriores.
+- Documenta el ajuste local de AppArmor para consultar nombres de usuario con who, con lectura limitada a dos archivos.
+- Amplía la batería a 95 pruebas Python, además de los 24 escenarios Bash.
+
 ## v2.4.65
 
 - Controla UPnP y las reglas de entrada de Transmission según sus descargas: abre para descargas activas o en cola y cierra cuando terminan o quedan pausadas. Comprueba el estado cada 15 segundos y trata de cerrar el acceso si falla la consulta.

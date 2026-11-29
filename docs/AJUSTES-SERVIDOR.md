@@ -78,3 +78,28 @@ Data WD no sustituye los permisos del sistema de archivos.
 
 Se conserva el límite de 1 GB en `90-fumetaos.conf`, con reserva de 2 GB libres.
 La prueba temporal de 500 MB se revirtió y no se publicó como cambio de versión.
+
+## Coordinación durante la copia de recuperación
+
+La limpieza de torrents se aplaza si `fumetaos-recovery-backup.service` está
+activo, arrancando o terminando. Si la copia empieza durante la consulta RPC,
+se vuelve a comprobar su estado antes de considerar el fallo un error. Los
+fallos de consulta fuera de la copia siguen devolviendo un resultado de error.
+El controlador de puertos conserva el intento de cierre durante estas pausas
+planificadas y las distingue en su registro de los errores inesperados.
+
+## Consulta de sesiones y AppArmor
+
+El perfil de `who` necesita leer `/etc/nsswitch.conf` y `/etc/passwd` para
+resolver nombres de usuarios en esta instalación. El ajuste local está en
+`/etc/apparmor.d/local/who`; se conserva una copia en
+`config/apparmor/local/who`. Solo concede lectura de esos dos archivos y no
+desactiva AppArmor. Este archivo de referencia no se aplica automáticamente
+en otros servidores.
+
+El monitor de copias consulta la marca persistente de verificación semanal
+cuando ya no hay un evento de éxito en el diario. Solo admite una marca regular,
+sin enlace, propiedad de root y sin escritura para grupo u otros. La antigüedad,
+las fechas futuras y los fallos posteriores siguen generando los avisos
+correspondientes. La marca no sustituye una consulta fallida del historial ni
+se crea artificialmente para corregir el informe.

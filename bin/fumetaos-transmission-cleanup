@@ -4,6 +4,24 @@
 
 set -euo pipefail
 
+recovery_running() {
+	local estado
+	estado=$(systemctl show fumetaos-recovery-backup.service -p ActiveState --value 2>/dev/null) || return 1
+	case "$estado" in
+	active | activating | deactivating) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+skip_during_recovery() {
+	echo "ℹ️ Copia de recuperación en curso; se aplaza la limpieza de Transmission."
+}
+
+if recovery_running; then
+	skip_during_recovery
+	exit 0
+fi
+
 LISTA="$(
 	docker exec transmission sh -c '
     /usr/bin/transmission-remote \
@@ -11,6 +29,11 @@ LISTA="$(
       --list
   '
 )" || {
+	# La copia puede haber empezado entre la comprobación y la consulta RPC.
+	if recovery_running; then
+		skip_during_recovery
+		exit 0
+	fi
 	echo "❌ No se pudo consultar Transmission" >&2
 	exit 20
 }

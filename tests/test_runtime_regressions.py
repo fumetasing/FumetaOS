@@ -35,6 +35,26 @@ class RuntimeRegressionTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('No hay torrents', result.stdout)
 
+    def test_transmission_cleanup_does_not_query_during_recovery(self):
+        self.stub('systemctl', 'echo activating\n')
+        self.stub('docker', f'touch "{self.folder}/docker-called"; exit 9\n')
+        result = self.run_script('bin/fumetaos-transmission-cleanup')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('se aplaza', result.stdout)
+        self.assertFalse((self.folder / 'docker-called').exists())
+
+    def test_transmission_cleanup_handles_recovery_starting_during_query(self):
+        self.stub('systemctl', f'''if test -f "{self.folder}/recovery-started"; then
+echo activating
+else
+echo inactive
+fi
+''')
+        self.stub('docker', f'touch "{self.folder}/recovery-started"; exit 9\n')
+        result = self.run_script('bin/fumetaos-transmission-cleanup')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('se aplaza', result.stdout)
+
     def test_transmission_remove_failure_is_not_success(self):
         self.stub('docker', '''case "$*" in
 *--list*) echo '1 100% 1GB Done 0 0 1 Idle Title' ;;
