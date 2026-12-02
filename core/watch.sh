@@ -115,5 +115,8 @@ check_services() {
 watch_run() {
 
 	check_services
+	python3 -B "$CORE_DIR/watch-resources.py" \
+		--ssd "$SSD_DEVICE" --hdd "$HDD_DEVICE" \
+		--warning "$DISK_WARNING" --critical "$DISK_CRITICAL"
 
 }

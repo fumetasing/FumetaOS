@@ -53,6 +53,13 @@ event_send() {
 
 		;;
 
+	orange)
+
+		ICON="🟠"
+		HEADER="WARNING"
+
+		;;
+
 	error)
 
 		ICON="🔴"

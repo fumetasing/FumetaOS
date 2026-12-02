@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## v2.4.69
+
+- Amplía la vigilancia cada cinco minutos al espacio de SSD, Datos, Data WD y Time Machine WD. Notifica cambios de nivel y recuperaciones, sin repetir el mismo estado: amarillo 90–92 %, naranja 93 % y rojo desde 94 %.
+- Registra una referencia por número de serie de los contadores SMART 5, 187, 196, 197, 198 y 199 y avisa si aumentan. No despierta discos en reposo ni presenta los errores históricos como nuevos.
+- Añade referencias de rotación de registros rsyslog desde 50 MB, comprobadas cada hora, con cuatro archivos anteriores. Su aplicación administrativa se documenta por separado.
+- Documenta la retirada del servicio de encendido duplicado, conservando macmini-powerrestore.service.
+- Añade cuatro pruebas de umbrales, cambios de estado, reintento de notificación y contadores SMART: 108 pruebas Python y 24 escenarios Bash.
+
 ## v2.4.68
 
 - Corrige las descripciones de los temporizadores en el monitor: las claves del array llevaban espacios y nunca coincidían, por lo que se mostraba el nombre técnico. Con las claves entrecomilladas también se evita el error de lectura de shfmt 3.14.

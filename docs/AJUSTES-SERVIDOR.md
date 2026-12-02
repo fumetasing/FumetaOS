@@ -134,3 +134,32 @@ específica de esta instalación y no se aplica automáticamente a otros equipos
 Para volver a habilitar este Wi-Fi, retirar ese archivo de `/etc/modprobe.d`,
 actualizar el initramfs y cargar `b43`; el firmware apropiado seguirá siendo
 necesario para que funcione.
+
+## Vigilancia de recursos y registros (2.4.69)
+
+`fumetaos-watch.timer` conserva su intervalo de cinco minutos. Además de los
+servicios, consulta el espacio de `/`, `/mnt/datos`, `/mnt/data-wd` y
+`/mnt/time-machine-wd`. Los volúmenes WD se validan por UUID. Los niveles se
+notifican al cambiar: amarillo 90–92 %, naranja 93 % y rojo desde 94 %, con
+aviso de recuperación y sin repetir un nivel estable. Una notificación fallida
+no se guarda como entregada.
+
+Los contadores SMART 5, 187, 196, 197, 198 y 199 se comparan por número de serie
+con su lectura anterior en `data/watch-state/resources.json`. La primera lectura
+es una referencia, no una alarma histórica. Se usa `smartctl -n standby`: los
+discos dormidos se omiten hasta que estén despiertos. El seguimiento no sustituye
+las pruebas SMART ni una verificación de restauración.
+
+Las referencias `config/logrotate/rsyslog` y
+`config/systemd/logrotate.timer.d/90-fumetaos.conf` se instalaron respectivamente
+en `/etc/logrotate.d/rsyslog` y
+`/etc/systemd/system/logrotate.timer.d/90-fumetaos.conf`. Se mantiene rotación
+semanal y se añade `maxsize 50M`, comprobado cada hora, con cuatro archivos
+anteriores y compresión. No es un límite instantáneo ni afecta al límite
+independiente de 1 GB de journald. Estas referencias no se aplican automáticamente
+en otros equipos por instalar el paquete.
+
+Se deshabilitó `powerrestore.service`, duplicado del ajuste de encendido tras
+corte eléctrico. `macmini-powerrestore.service` sigue habilitado. Se conserva
+el archivo del servicio deshabilitado para permitir revertirlo. No se modifican
+las copias habituales ni sus políticas de retención.
