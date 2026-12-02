@@ -1,5 +1,12 @@
 # FumetaOS Changelog
 
+## v2.4.68
+
+- Corrige las descripciones de los temporizadores en el monitor: las claves del array llevaban espacios y nunca coincidían, por lo que se mostraba el nombre técnico. Con las claves entrecomilladas también se evita el error de lectura de shfmt 3.14.
+- Añade una prueba que exige descripción para cada temporizador de `FUMETAOS_TIMERS`.
+- Actualiza la documentación de FileZilla a los montajes vigentes: `/Archivos/Datos` y `/Archivos/Data WD`, con arranque en `/Archivos`.
+- Amplía la batería a 104 pruebas Python y conserva los 24 escenarios Bash.
+
 ## v2.4.67
 
 - Intenta cerrar tanto TCP como UDP aunque falle una regla de UFW y mantiene el intento de retirar UPnP aunque falle el firewall.

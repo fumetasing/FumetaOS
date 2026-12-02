@@ -67,8 +67,12 @@ No se ha reducido el nivel de registro para ocultarlo.
 El Compose privado de CasaOS conserva estos montajes con lectura y escritura:
 
 - `/DATA/AppData/filezilla/config` → `/config`.
-- `/mnt/datos` → `/datos`.
-- `/mnt/data-wd` → `/data-wd`, de tipo bind y sin crear automáticamente la ruta.
+- `/mnt/datos` → `/Archivos/Datos`.
+- `/mnt/data-wd` → `/Archivos/Data WD`, de tipo bind y sin crear automáticamente la ruta.
+
+FileZilla abre en `/Archivos`, con `Show Tree Local=0`, de modo que la lista
+inicial muestra solo **Datos** y **Data WD**. Es una vista inicial, no un
+aislamiento del sistema de archivos interno del contenedor.
 
 El registro Docker usa `json-file`, `max-size: "10m"` y `max-file: "3"`.
 La aplicación quedó saludable tras recrearla con la misma imagen. El montaje
