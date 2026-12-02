@@ -1,5 +1,12 @@
 # FumetaOS Changelog
 
+## v2.4.70
+
+- Integra TRIM semanal en la cadena de las 00:30, después de la limpieza de Docker y antes de la verificación cifrada y SMART; espera su finalización.
+- Recupera TRIM pendiente cuando han pasado siete días desde su último éxito, o no existe una referencia. Un fallo se registra sin marcar éxito y permite continuar los pasos restantes.
+- Deshabilita en este servidor el temporizador independiente fstrim.timer, conservando el comando de TRIM y los horarios de la cadena. La instalación no ejecuta TRIM ni copias reales.
+- Amplía las simulaciones de la cadena a 16 escenarios; conserva 108 pruebas Python y 11 escenarios SMART corto.
+
 ## v2.4.69
 
 - Amplía la vigilancia cada cinco minutos al espacio de SSD, Datos, Data WD y Time Machine WD. Notifica cambios de nivel y recuperaciones, sin repetir el mismo estado: amarillo 90–92 %, naranja 93 % y rojo desde 94 %.

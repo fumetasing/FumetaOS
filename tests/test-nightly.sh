@@ -54,6 +54,11 @@ run_case() {
         # shellcheck disable=SC2034
         VERIFY_STAMP="$TEST_DIR/$case_name/stamps/verify"
         # shellcheck disable=SC2034
+        TRIM_STAMP="$TEST_DIR/$case_name/stamps/trim"
+        if [ "$case_name" != trim_missing ] && [ ! -e "$TRIM_STAMP" ]; then
+            touch "$TRIM_STAMP"
+        fi
+        # shellcheck disable=SC2034
         SMART_STAMP="$TEST_DIR/$case_name/stamps/smart"
         # shellcheck disable=SC2034
         STATUS_FILE="$TEST_DIR/$case_name/status"
@@ -86,7 +91,7 @@ for day in 1 2 3 4 5 6 7; do
     result="$(run_case "$name" "$day" 2026-11 "$day")"
     assert_status "$name" 0 "$result"
     if [ "$day" -eq 1 ]; then
-        assert_units "$name" "${BASE_UNITS[@]}" fumetaos-recovery-verify.service fumetaos-smart-test.service
+        assert_units "$name" "${BASE_UNITS[@]}" fstrim.service fumetaos-recovery-verify.service fumetaos-smart-test.service
     else
         assert_units "$name" "${BASE_UNITS[@]}" fumetaos-smart-short-test.service
     fi
@@ -97,7 +102,7 @@ done
 # Un fallo de verificación se registra y la larga del lunes sigue ejecutándose.
 result="$(run_case verify_failure 1 2026-11 2 fumetaos-recovery-verify.service)"
 assert_status verify_failure 20 "$result"
-assert_units verify_failure "${BASE_UNITS[@]}" fumetaos-recovery-verify.service fumetaos-smart-test.service
+assert_units verify_failure "${BASE_UNITS[@]}" fstrim.service fumetaos-recovery-verify.service fumetaos-smart-test.service
 assert_field verify_failure failed 'Verificación cifrada semanal'
 [ ! -e "$TEST_DIR/verify_failure/stamps/verify" ] || fail 'Se marcó una verificación fallida'
 
@@ -121,6 +126,26 @@ mkdir -p "$TEST_DIR/old_stamp/stamps"
 printf '%s\n' 2026-10 >"$TEST_DIR/old_stamp/stamps/smart"
 result="$(run_case old_stamp 1 2026-11 2)"
 assert_status old_stamp 0 "$result"
-assert_units old_stamp "${BASE_UNITS[@]}" fumetaos-recovery-verify.service fumetaos-smart-test.service
+assert_units old_stamp "${BASE_UNITS[@]}" fstrim.service fumetaos-recovery-verify.service fumetaos-smart-test.service
 [ "$(cat "$TEST_DIR/old_stamp/stamps/smart")" = 2026-10 ] || fail 'Se modificó la marca histórica'
-echo '✅ Trece escenarios simulados correctos; ninguna tarea real iniciada.'
+# TRIM fallido no se marca correcto y no impide verificar/SMART después.
+mkdir -p "$TEST_DIR/trim_failure/stamps"
+touch -d '8 days ago' "$TEST_DIR/trim_failure/stamps/trim"
+trim_before=$(stat -c %Y "$TEST_DIR/trim_failure/stamps/trim")
+result="$(run_case trim_failure 1 2026-11 2 fstrim.service)"
+assert_status trim_failure 20 "$result"
+assert_field trim_failure failed 'TRIM semanal del SSD'
+[ "$(stat -c %Y "$TEST_DIR/trim_failure/stamps/trim")" = "$trim_before" ] || fail 'TRIM fallido modificó su marca'
+assert_units trim_failure "${BASE_UNITS[@]}" fstrim.service fumetaos-recovery-verify.service fumetaos-smart-test.service
+
+# Recupera una semana vencida aunque no sea lunes.
+mkdir -p "$TEST_DIR/trim_overdue/stamps"
+touch -d '8 days ago' "$TEST_DIR/trim_overdue/stamps/trim"
+result="$(run_case trim_overdue 2 2026-11 3)"
+assert_status trim_overdue 0 "$result"
+assert_units trim_overdue "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short-test.service
+[ "$(stat -c %Y "$TEST_DIR/trim_overdue/stamps/trim")" -gt "$(date -d '1 hour ago' +%s)" ] || fail 'TRIM correcto sin actualizar su marca'
+result="$(run_case trim_missing 2 2026-11 3)"
+assert_status trim_missing 0 "$result"
+assert_units trim_missing "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short-test.service
+echo '✅ Dieciséis escenarios simulados correctos; ninguna tarea real iniciada.'

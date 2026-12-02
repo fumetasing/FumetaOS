@@ -163,3 +163,18 @@ Se deshabilitó `powerrestore.service`, duplicado del ajuste de encendido tras
 corte eléctrico. `macmini-powerrestore.service` sigue habilitado. Se conserva
 el archivo del servicio deshabilitado para permitir revertirlo. No se modifican
 las copias habituales ni sus políticas de retención.
+
+## TRIM dentro de la cadena nocturna
+
+La cadena conserva su inicio diario a las 00:30. Después de actualizar Ubuntu
+y limpiar Docker, ejecuta `fstrim.service` los lunes, o cuando han pasado siete
+días desde su último éxito. Espera su finalización antes de verificar las copias
+y ejecutar SMART. Si TRIM falla, se registra el error y se continúa con los
+pasos restantes, sin actualizar su marca de éxito.
+
+Se deshabilita `fstrim.timer`; no se crea un horario independiente nuevo ni se
+modifica el comando de TRIM del sistema. La marca
+`/var/lib/fumetaos/nightly-trim-last-success` se inicializa al desplegar únicamente
+si se puede acreditar una ejecución anterior correcta de `fstrim.service`. Sin
+marca se intentará TRIM en la siguiente cadena. Deshabilitar el timer no impide
+que un administrador ejecute manualmente el servicio fuera de la cadena.

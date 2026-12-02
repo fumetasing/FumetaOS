@@ -4,6 +4,7 @@
 set -uo pipefail
 
 VERIFY_STAMP=/var/lib/fumetaos/nightly-verify-last-success
+TRIM_STAMP=/var/lib/fumetaos/nightly-trim-last-success
 STATUS_FILE=/var/lib/fumetaos-nightly-status
 LOCK_FILE=/run/lock/fumetaos-nightly.lock
 declare -a FAILED=()
@@ -16,6 +17,7 @@ print_plan() {
 		'después → espejo general a Data WD' \
 		'después → actualización de Ubuntu' \
 		'después → limpieza segura de Docker' \
+		'los lunes, después → TRIM del SSD (o pendiente tras un lunes perdido)' \
 		'los lunes, después → verificación cifrada' \
 		'al final → SMART corto de martes a domingo; largo los lunes'
 }
@@ -80,6 +82,14 @@ verify_due() {
 	[ $(($(date +%s) - last_success)) -ge $((7 * 24 * 3600)) ]
 }
 
+trim_due() {
+	local last_success
+	[ "$START_DAY" -eq 1 ] && return 0
+	[ -f "$TRIM_STAMP" ] || return 0
+	last_success=$(stat -c %Y "$TRIM_STAMP") || return 0
+	[ $(($(date +%s) - last_success)) -ge $((7 * 24 * 3600)) ]
+}
+
 nightly_run() {
 	exec 9>"$LOCK_FILE"
 	if ! flock -n 9; then
@@ -106,6 +116,17 @@ nightly_run() {
 	run_step 'Espejo general → Data WD' fumetaos-mac-backup.service
 	run_step 'Actualización de Ubuntu' fumetaos-system-upgrade.service
 	run_step 'Limpieza segura de Docker' fumetaos-docker-clean.service
+
+	if trim_due; then
+		if run_step 'TRIM semanal del SSD' fstrim.service; then
+			if ! install -d -m 755 "$(dirname "$TRIM_STAMP")" || ! touch "$TRIM_STAMP"; then
+				echo '🔴 No se pudo registrar el TRIM correcto' >&2
+				FAILED+=('Registro de TRIM')
+			fi
+		fi
+	else
+		echo 'ℹ️ TRIM: semanal, sin ejecución pendiente'
+	fi
 
 	if verify_due; then
 		if run_step 'Verificación cifrada semanal' fumetaos-recovery-verify.service; then
