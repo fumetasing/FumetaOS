@@ -36,7 +36,18 @@ class HealthUpdateTests(unittest.TestCase):
         path.write_text(content)
         path.chmod(0o755)
 
-    def run_health(self, statuses):
+    def test_telegram_and_daily_report_do_not_show_nightly_order(self):
+        # The daily sender calls health WITHOUT --telegram. Exercise both paths.
+        for telegram in (False, True):
+            with self.subTest(telegram=telegram):
+                result = self.run_health([0] * len(UPDATES), telegram=telegram)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn('Orden de la cadena nocturna', result.stdout)
+                self.assertNotIn('TRIM del SSD', result.stdout)
+                for path in (self.base / 'started').iterdir():
+                    path.unlink()
+
+    def run_health(self, statuses, telegram=False):
         for index, (name, status) in enumerate(zip(UPDATES, statuses)):
             self.stub(name, f'''#!/usr/bin/env python3
 import os
@@ -55,7 +66,7 @@ print('check-{index}')
 print('diagnostic-{index}', file=sys.stderr)
 sys.exit({status})
 ''')
-        result = subprocess.run(['bash', str(self.script)], env=self.env,
+        result = subprocess.run(['bash', str(self.script)] + (['--telegram'] if telegram else []), env=self.env,
                                 capture_output=True, text=True, timeout=6)
         self.assertEqual(list((self.base / 'tmp').iterdir()), [])
         self.assertEqual([line for line in result.stdout.splitlines() if line.startswith('check-')],

@@ -35,6 +35,7 @@ version_local="$(
 		--format '{{index .Config.Labels "build_version"}}' \
 		"$referencia_local" 2>/dev/null || true
 )"
+version_local="$(sed -E 's/^Linuxserver.io version:-[[:space:]]*//; s/[[:space:]]+Build-date:.*$//' <<<"$version_local")"
 version_local="${version_local:-versión instalada}"
 
 AUTH_URL="https://${AUTH_HOST}/token"
@@ -73,5 +74,5 @@ if [ "$digest_local" = "$digest_remoto" ]; then
 	exit 0
 fi
 
-echo "🟠 Transmission: actualización disponible (actual: $version_local)"
+echo "🟡 Transmission: actualización disponible (actual: $version_local)"
 exit 10

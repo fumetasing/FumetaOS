@@ -295,7 +295,7 @@ mostrar_copia() {
 		next="Tras la recuperación (cadena inicia: $next)"
 		;;
 	"$VERIFY")
-		next="Los lunes, tras actualizar Ubuntu (cadena inicia a las 00:30)"
+		next="Los lunes o verificación pendiente, tras TRIM semanal (cadena inicia a las 00:30)"
 		;;
 	esac
 

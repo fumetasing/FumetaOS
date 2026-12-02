@@ -1,5 +1,14 @@
 # FumetaOS Changelog
 
+## v2.4.71
+
+- Retira la lista del orden nocturno del informe general y de Telegram, incluida la ruta real de envío diario sin --telegram. El plan manual sigue disponible.
+- Corrige la próxima verificación para indicar que va después del TRIM semanal.
+- Muestra en amarillo los avisos de actualizaciones de aplicaciones y CasaOS, conservando los umbrales de discos.
+- Simplifica la versión de Transmission en los avisos de actualización.
+- Documenta las actualizaciones locales verificadas: Jellyfin ls62, Transmission ls372 y AdGuard Home v1.0.1.
+- Añade cobertura de las dos rutas del informe: 111 pruebas Python y 27 escenarios Bash.
+
 ## v2.4.70
 
 - Integra TRIM semanal en la cadena de las 00:30, después de la limpieza de Docker y antes de la verificación cifrada y SMART; espera su finalización.

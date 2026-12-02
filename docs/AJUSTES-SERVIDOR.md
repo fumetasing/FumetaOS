@@ -178,3 +178,15 @@ modifica el comando de TRIM del sistema. La marca
 si se puede acreditar una ejecución anterior correcta de `fstrim.service`. Sin
 marca se intentará TRIM en la siguiente cadena. Deshabilitar el timer no impide
 que un administrador ejecute manualmente el servicio fuera de la cadena.
+
+## Informes de Telegram
+
+Los informes no incluyen la lista del orden de la cadena nocturna. Se aplica
+tanto a `fumetaos-health --telegram` como a `fumetaos-health` sin opciones, que
+es la ruta usada por el envío diario. El plan sigue disponible manualmente con
+`fumetaos-nightly --plan`. La próxima verificación indica que va después de TRIM.
+
+Los avisos de actualizaciones de aplicaciones y CasaOS son amarillos. Los
+umbrales de discos se conservan: amarillo 90–92 %, naranja 93 %, rojo desde 94 %.
+La consulta de Transmission muestra solo la versión, sin el prefijo ni la fecha
+de compilación de LinuxServer.
