@@ -1,5 +1,9 @@
 # FumetaOS Changelog
 
+## v2.4.72
+
+- El informe vuelve a mostrar los nombres completos de los temporizadores activos, por ejemplo `✅ fumetaos-watch.timer`, en lugar de sus descripciones. Conserva los indicadores de estado y el detalle de los fallos.
+
 ## v2.4.71
 
 - Retira la lista del orden nocturno del informe general y de Telegram, incluida la ruta real de envío diario sin --telegram. El plan manual sigue disponible.

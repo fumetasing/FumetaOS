@@ -23,7 +23,7 @@ declare -A descripciones=(
 for timer in $FUMETAOS_TIMERS; do
 	descripcion="${descripciones[$timer]:-$timer}"
 	if unit_is_active "$timer"; then
-		echo "✅ $descripcion"
+		echo "✅ $timer"
 	else
 		echo "🚨 $descripcion ($timer)"
 		ERROR=20
