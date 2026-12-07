@@ -1,5 +1,10 @@
 # FumetaOS Changelog
 
+## v2.4.73
+
+- Consolida la presentación de los temporizadores introducida en v2.4.72 para sincronizar proyecto, instalación y paquete tras el regreso a CasaOS.
+- La sincronización de esta publicación restaura el informe original de servicios y actualizaciones de CasaOS.
+
 ## v2.4.72
 
 - El informe vuelve a mostrar los nombres completos de los temporizadores activos, por ejemplo `✅ fumetaos-watch.timer`, en lugar de sus descripciones. Conserva los indicadores de estado y el detalle de los fallos.
