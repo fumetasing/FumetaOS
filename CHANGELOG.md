@@ -1,5 +1,10 @@
 # FumetaOS Changelog
 
+## v2.4.74
+
+- Evita que needrestart reinicie fumetaos-nightly.service y fumetaos-system-upgrade.service durante una actualización de Ubuntu, lo que podía interrumpir y relanzar la cadena y terminar por tiempo de espera.
+- El instalador y el actualizador aplican la exclusión cuando needrestart está disponible. Los demás servicios mantienen su política de reinicio.
+
 ## v2.4.73
 
 - Consolida la presentación de los temporizadores introducida en v2.4.72 para sincronizar proyecto, instalación y paquete tras el regreso a CasaOS.

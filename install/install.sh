@@ -132,6 +132,18 @@ simular() {
 	echo "✅ Simulación completada"
 }
 
+configurar_needrestart() {
+	local origen="$PACKAGE/config/needrestart/99-fumetaos-nightly.conf"
+
+	if ! command -v needrestart >/dev/null 2>&1; then
+		return 0
+	fi
+	perl -c "$origen" || return 20
+	install -D -m 644 "$origen" \
+		/etc/needrestart/conf.d/99-fumetaos-nightly.conf || return 20
+	echo "✅ needrestart conserva la cadena nocturna y la actualización en curso"
+}
+
 configurar_journald() {
 	local JOURNALD_SOURCE="$PACKAGE/config/systemd/journald.conf.d/90-fumetaos.conf"
 	local JOURNALD_DEST="/etc/systemd/journald.conf.d/90-fumetaos.conf"
@@ -174,6 +186,7 @@ instalar() {
 
 	crear_backup_previo
 	configurar_journald
+	configurar_needrestart
 
 	mkdir -p "$BASE/data"
 
