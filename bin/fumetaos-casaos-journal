@@ -1,6 +1,10 @@
 #!/bin/bash
 
 set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+export SYSTEMD_PAGER=cat
+export SYSTEMD_PAGERSECURE=1
 
 [ "$#" -eq 0 ] ||
 	{

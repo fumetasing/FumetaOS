@@ -1,1 +1,1 @@
-server ALL=(root) NOPASSWD: /opt/fumetaos/bin/fumetaos-docker-firewall-status
+server ALL=(root) NOPASSWD: /usr/local/libexec/fumetaos/fumetaos-docker-firewall-status ""

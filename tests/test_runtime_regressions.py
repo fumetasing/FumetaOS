@@ -228,7 +228,7 @@ esac
                 self.env['TEST_UFW_STATUS'] = status
                 result = self.run_script('modules/monitor/security.sh', {
                     'UFW_BIN="/usr/sbin/ufw"': f'UFW_BIN="{checker}"',
-                    'DOCKER_STATUS="/opt/fumetaos/bin/fumetaos-docker-firewall-status"': f'DOCKER_STATUS="{checker}"',
+                    'DOCKER_STATUS="/usr/local/libexec/fumetaos/fumetaos-docker-firewall-status"': f'DOCKER_STATUS="{checker}"',
                 })
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
                 if status == 'inactive':

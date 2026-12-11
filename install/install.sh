@@ -209,6 +209,20 @@ instalar() {
 		echo "⏭️ Conservando configuración existente"
 	fi
 
+	# Copias independientes: /opt/fumetaos/bin puede enlazar a un proyecto editable.
+	for TRUST_PATH in /usr/local /usr/local/libexec /usr/local/libexec/fumetaos; do
+		[[ ! -L "$TRUST_PATH" ]] || return 20
+		if [[ -e "$TRUST_PATH" ]]; then
+			[[ -d "$TRUST_PATH" && "$(stat -c %u "$TRUST_PATH")" == 0 ]] || return 20
+			[[ $(stat -c %a "$TRUST_PATH") =~ ^[0-7][0145][0145]$ ]] || return 20
+		fi
+	done
+	install -d -o root -g root -m 755 /usr/local/libexec/fumetaos
+	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall; do
+		[[ ! -L "/usr/local/libexec/fumetaos/$HELPER" ]] || return 20
+		install -o root -g root -m 755 "$PACKAGE/bin/$HELPER" "/usr/local/libexec/fumetaos/$HELPER"
+	done
+
 	if [ -d "$PACKAGE/sudoers" ]; then
 		echo "🔐 Instalando permisos limitados"
 		find "$PACKAGE/sudoers" -maxdepth 1 -type f -print0 |
@@ -244,6 +258,7 @@ instalar() {
 	if systemctl cat fumetaos-docker-firewall.service >/dev/null 2>&1; then
 		echo "🔒 Activando protección Docker"
 		systemctl enable --now fumetaos-docker-firewall.service
+		systemctl reload fumetaos-docker-firewall.service
 	fi
 
 	echo

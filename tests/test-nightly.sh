@@ -53,6 +53,9 @@ run_case() {
         # Estas variables las consume nightly_run, definido en el archivo cargado.
         # shellcheck disable=SC2034
         VERIFY_STAMP="$TEST_DIR/$case_name/stamps/verify"
+        if [ "$day" -ne 1 ] && [ "$case_name" != verify_missing ] && [ ! -e "$VERIFY_STAMP" ]; then
+            touch "$VERIFY_STAMP"
+        fi
         # shellcheck disable=SC2034
         TRIM_STAMP="$TEST_DIR/$case_name/stamps/trim"
         if [ "$case_name" != trim_missing ] && [ ! -e "$TRIM_STAMP" ]; then
@@ -148,4 +151,7 @@ assert_units trim_overdue "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short
 result="$(run_case trim_missing 2 2026-11 3)"
 assert_status trim_missing 0 "$result"
 assert_units trim_missing "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short-test.service
-echo '✅ Dieciséis escenarios simulados correctos; ninguna tarea real iniciada.'
+result="$(run_case verify_missing 3 2026-11 4)"
+assert_status verify_missing 0 "$result"
+assert_units verify_missing "${BASE_UNITS[@]}" fumetaos-recovery-verify.service fumetaos-smart-short-test.service
+echo '✅ Diecisiete escenarios simulados correctos; ninguna tarea real iniciada.'

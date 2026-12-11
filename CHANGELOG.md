@@ -1,5 +1,12 @@
 # FumetaOS Changelog
 
+## v2.4.75
+
+- Instala los lectores sudo y el aplicador del firewall en /usr/local/libexec/fumetaos, independientes del proyecto editable; actualiza sus consumidores y reglas sudoers.
+- Protege Docker también en IPv6 y valida el orden y contenido completo de las cadenas propias en ambas familias.
+- Corrige la retención del histórico a 90 días con bloqueo compartido entre registro y limpieza, sustitución atómica y conservación de permisos. La CLI reenvía los argumentos de history.
+- Si falta la marca de verificación cifrada, considera pendiente la comprobación también fuera del lunes.
+
 ## v2.4.74
 
 - Evita que needrestart reinicie fumetaos-nightly.service y fumetaos-system-upgrade.service durante una actualización de Ubuntu, lo que podía interrumpir y relanzar la cadena y terminar por tiempo de espera.
