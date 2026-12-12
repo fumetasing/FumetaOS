@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.76
+
+- Vincula el arranque de la protección Docker al propio servicio Docker para recuperarla también después de una parada y arranque del motor; el instalador y el actualizador instalan la dependencia persistente.
+- Registra en el journal qué sección del estado de salud falla y diferencia los códigos de salida de salud, formato y envío Telegram, conservando el resultado de la tubería.
+- Añade pruebas que distinguen un fallo de salud de un fallo de entrega del informe.
+
 ## v2.4.75
 
 - Instala los lectores sudo y el aplicador del firewall en /usr/local/libexec/fumetaos, independientes del proyecto editable; actualiza sus consumidores y reglas sudoers.

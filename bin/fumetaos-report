@@ -10,3 +10,16 @@ set -o pipefail
 /opt/fumetaos/bin/fumetaos-health |
 	/opt/fumetaos/bin/fumetaos-report-format |
 	/opt/fumetaos/bin/telegram-notify
+
+# Conservar el resultado de cada tramo: un estado de salud no es un fallo de envío.
+resultados=("${PIPESTATUS[@]}")
+nombres=(salud formato telegram)
+resultado=0
+for indice in "${!resultados[@]}"; do
+	if [ "${resultados[$indice]}" -ne 0 ]; then
+		printf 'FumetaOS informe: %s terminó con código %s\n' \
+			"${nombres[$indice]}" "${resultados[$indice]}" >&2
+		resultado="${resultados[$indice]}"
+	fi
+done
+exit "$resultado"

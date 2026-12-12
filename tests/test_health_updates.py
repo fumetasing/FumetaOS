@@ -71,7 +71,12 @@ sys.exit({status})
         self.assertEqual(list((self.base / 'tmp').iterdir()), [])
         self.assertEqual([line for line in result.stdout.splitlines() if line.startswith('check-')],
                          [f'check-{i}' for i in range(6)])
-        self.assertEqual(result.stderr.splitlines(), [f'diagnostic-{i}' for i in range(6)])
+        expected = []
+        for index, (name, status) in enumerate(zip(UPDATES, statuses)):
+            expected.append(f'diagnostic-{index}')
+            if status:
+                expected.append(f'FumetaOS salud: {name}.sh terminó con código {status}')
+        self.assertEqual(result.stderr.splitlines(), expected)
         return result
 
     def test_queries_overlap_preserve_order_and_critical_status(self):

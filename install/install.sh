@@ -144,6 +144,12 @@ configurar_needrestart() {
 	echo "✅ needrestart conserva la cadena nocturna y la actualización en curso"
 }
 
+configurar_arranque_proteccion_docker() {
+	install -D -o root -g root -m 644 \
+		"$PACKAGE/config/systemd/docker.service.d/90-fumetaos-firewall.conf" \
+		/etc/systemd/system/docker.service.d/90-fumetaos-firewall.conf
+}
+
 configurar_journald() {
 	local JOURNALD_SOURCE="$PACKAGE/config/systemd/journald.conf.d/90-fumetaos.conf"
 	local JOURNALD_DEST="/etc/systemd/journald.conf.d/90-fumetaos.conf"
@@ -187,6 +193,7 @@ instalar() {
 	crear_backup_previo
 	configurar_journald
 	configurar_needrestart
+	configurar_arranque_proteccion_docker
 
 	mkdir -p "$BASE/data"
 

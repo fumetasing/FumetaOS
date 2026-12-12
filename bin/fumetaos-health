@@ -59,6 +59,9 @@ ejecutar_seccion() {
 	for script in "$@"; do
 		"$script"
 		status=$?
+		if [ "$status" -ne 0 ]; then
+			printf 'FumetaOS salud: %s terminó con código %s\n' "${script##*/}" "$status" >&2
+		fi
 		registrar_resultado "$status"
 	done
 }
@@ -102,6 +105,9 @@ ejecutar_actualizaciones() (
 		pids[$indice]=
 		cat "$temporal/$indice.out"
 		cat "$temporal/$indice.err" >&2
+		if [ "$estado" -ne 0 ]; then
+			printf 'FumetaOS salud: %s terminó con código %s\n' "${scripts[$indice]##*/}" "$estado" >&2
+		fi
 		if [ "$estado" -gt "$resultado" ]; then
 			resultado=$estado
 		fi
