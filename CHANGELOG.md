@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## v2.4.77
+
+- Evita consultar la IP por el agente QEMU cuando su canal está ausente o desconectado, sin generar errores innecesarios de libvirt durante la instalación de una VM.
+- Reconoce las imágenes locales de Jellyfin y FileZilla con bibliotecas corregidas mediante metadatos de su base oficial; sigue avisando cuando LinuxServer publica una base nueva y distingue la corrección local en el informe.
+- Valida el repositorio y el digest completos antes de aceptar esa referencia de base; añade pruebas del agente y de la detección de actualizaciones oficiales.
+- Retira una variable sin uso del comprobador del firewall, sin modificar sus reglas.
+- Las imágenes corregidas y sus archivos de recuperación son específicos de la instalación: esta publicación no los distribuye ni afirma corregir todos los hallazgos de seguridad.
+
 ## v2.4.76
 
 - Vincula el arranque de la protección Docker al propio servicio Docker para recuperarla también después de una parada y arranque del motor; el instalador y el actualizador instalan la dependencia persistente.

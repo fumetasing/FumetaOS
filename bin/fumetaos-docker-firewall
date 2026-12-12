@@ -72,7 +72,7 @@ reglas_ipv6() {
 }
 
 aplicar() {
-	local interfaz familia comando restaurar generador cantidad esperado primera
+	local interfaz familia comando restaurar generador cantidad esperado
 	interfaz="$(obtener_interfaz_externa)"
 	[ -n "$interfaz" ] && [[ "$interfaz" =~ ^[a-zA-Z0-9_.:-]+$ ]] || exit 20
 	ip link show "$interfaz" >/dev/null
@@ -82,9 +82,15 @@ aplicar() {
 	reglas_ipv6 "$interfaz" | ip6tables-restore --wait 10 --noflush --test
 	for familia in 4 6; do
 		if [[ "$familia" == 4 ]]; then
-			comando=iptables; restaurar=iptables-restore; generador=reglas; esperado=7
+			comando=iptables
+			restaurar=iptables-restore
+			generador=reglas
+			esperado=7
 		else
-			comando=ip6tables; restaurar=ip6tables-restore; generador=reglas_ipv6; esperado=6
+			comando=ip6tables
+			restaurar=ip6tables-restore
+			generador=reglas_ipv6
+			esperado=6
 		fi
 		if ! "$comando" -w 10 -S DOCKER-USER >/dev/null 2>&1; then
 			"$comando" -w 10 -N DOCKER-USER

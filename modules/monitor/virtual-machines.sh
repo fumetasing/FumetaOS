@@ -39,17 +39,36 @@ for VM in "${VMS[@]}"; do
 	running)
 		RUNNING=$((RUNNING + 1))
 
-		IP=$(
-			virsh -c qemu:///system domifaddr \
-				"$VM" \
-				--source agent \
-				2>/dev/null |
-				awk '$3 == "ipv4" && $4 !~ /^127\./ {
+		# La instalación puede no tener agente todavía. Consultar su estado
+		# en el XML evita generar un error de libvirt en cada informe.
+		IP=""
+		AGENT_CONNECTED=$(
+			virsh -c qemu:///system dumpxml "$VM" 2>/dev/null |
+				python3 -c '
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+    connected = any(
+        target.get("name") == "org.qemu.guest_agent.0" and
+        target.get("state") == "connected"
+        for target in root.findall("./devices/channel/target")
+    )
+    print("yes" if connected else "no")
+except ET.ParseError:
+    print("no")
+'
+		)
+		if [ "$AGENT_CONNECTED" = yes ]; then
+			IP=$(
+				virsh -c qemu:///system domifaddr "$VM" --source agent 2>/dev/null |
+					awk '$3 == "ipv4" && $4 !~ /^127\./ {
                         sub(/\/.*/, "", $4)
                         print $4
                         exit
                     }'
-		)
+			)
+		fi
 
 		echo "🟢 $VM"
 		echo "   Estado: ejecutándose"
