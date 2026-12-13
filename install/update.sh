@@ -180,10 +180,17 @@ actualizar() {
 		fi
 	done
 	install -d -o root -g root -m 755 /usr/local/libexec/fumetaos
-	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall; do
+	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall fumetaos-nightly-time-machine; do
 		[[ ! -L "/usr/local/libexec/fumetaos/$HELPER" ]] || return 20
 		install -o root -g root -m 755 "$PACKAGE/bin/$HELPER" "/usr/local/libexec/fumetaos/$HELPER"
 	done
+
+	# La coordinación es opcional: solo se activa con configuración privada válida.
+	if [ -e /etc/fumetaos/nightly-time-machine.json ] || [ -L /etc/fumetaos/nightly-time-machine.json ]; then
+		/usr/local/libexec/fumetaos/fumetaos-nightly-time-machine --check || return 20
+		install -o root -g root -m 755 "$PACKAGE/bin/fumetaos-nightly-time-machine" /usr/local/libexec/fumetaos-nightly-time-machine
+		install -D -o root -g root -m 644 "$PACKAGE/config/systemd/fumetaos-nightly.service.d/90-time-machine.conf" /etc/systemd/system/fumetaos-nightly.service.d/90-time-machine.conf
+	fi
 
 	if [ -d "$PACKAGE/sudoers" ]; then
 		echo "🔐 Instalando permisos limitados"

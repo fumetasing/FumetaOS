@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## v2.4.78
+
+- Añade coordinación opcional de Time Machine antes y después de la cadena nocturna, con restauración del estado automático anterior incluso al fallar la cadena.
+- Intenta despertar el Mac por Wake-on-LAN cada cinco segundos durante un máximo de una hora; no comienza la cadena si no consigue acceso SSH o confirmar la pausa.
+- Separa direcciones, usuarios y rutas de claves en configuración privada; el instalador y el actualizador conservan esa configuración y activan la coordinación solo cuando existe y es válida.
+- Incluye el componente macOS y su recuperación periódica: restaura Time Machine si la cadena terminó; ante pérdida de conexión, aplica recuperación tras seis horas desde la pausa.
+- Añade pruebas simuladas de tiempos, Wake-on-LAN, configuración y errores, sin iniciar copias ni despertar equipos reales. El despertar desde reposo y la próxima cadena completa siguen pendientes de validación real.
+
 ## v2.4.77
 
 - Evita consultar la IP por el agente QEMU cuando su canal está ausente o desconectado, sin generar errores innecesarios de libvirt durante la instalación de una VM.

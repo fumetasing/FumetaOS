@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+CONFIG=/etc/fumetaos-time-machine.conf
+[ "$(stat -f '%u:%Lp' "$CONFIG")" = '0:600' ] || exit 1
+# Configuración privada instalada por el administrador, nunca desde el proyecto.
+# shellcheck source=/dev/null
+source "$CONFIG"
+STATE=/var/db/fumetaos-time-machine-pause
+resume() {
+	[ -f "$STATE" ] || return 0
+	read -r enabled stamp <"$STATE"
+	if [ "$enabled" = 1 ]; then /usr/bin/tmutil enable; fi
+	rm -f "$STATE"
+	logger -t fumetaos-timemachine 'Estado automático de Time Machine restaurado'
+}
+case "${1:-}" in
+pause)
+	if [ ! -f "$STATE" ]; then
+		enabled=$(/usr/bin/defaults read /Library/Preferences/com.apple.TimeMachine AutoBackup 2>/dev/null || echo 0)
+		case "$enabled" in 0 | 1) ;; *) exit 1 ;; esac
+		umask 077
+		printf '%s %s\n' "$enabled" "$(date +%s)" >"$STATE"
+	fi
+	/usr/bin/tmutil disable
+	/usr/bin/tmutil stopbackup
+	for ((i = 0; i < 60; i++)); do
+		if /usr/bin/tmutil status | /usr/bin/grep -Eq 'Running = 0;'; then
+			logger -t fumetaos-timemachine 'Time Machine detenido para la cadena nocturna'
+			exit 0
+		fi
+		sleep 1
+	done
+	resume
+	echo 'Time Machine no confirmó la detención' >&2
+	exit 1
+	;;
+resume) resume ;;
+watchdog)
+	[ -f "$STATE" ] || exit 0
+	read -r enabled stamp <"$STATE"
+	age=$(($(date +%s) - stamp))
+	[ "$age" -ge 120 ] || exit 0
+	set +e
+	result=$(/usr/bin/sudo -u "$MAC_USER" /usr/bin/ssh -o BatchMode=yes -o UseKeychain=yes -o IdentitiesOnly=yes -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=1 -i "$SERVER_KEY" "$SERVER_USER@$SERVER_HOST" 'systemctl show fumetaos-nightly.service -p ActiveState --value' 2>/dev/null)
+	rc=$?
+	set -e
+	if [ "$rc" -eq 0 ]; then
+		case "$result" in active | activating | deactivating | reloading) exit 0 ;; inactive | failed) resume ;; *) exit 1 ;; esac
+	elif [ "$age" -ge 21600 ]; then
+		logger -t fumetaos-timemachine 'Sin conexión al servidor durante la pausa: recuperación tras seis horas'
+		resume
+	fi
+	;;
+*) exit 64 ;;
+esac

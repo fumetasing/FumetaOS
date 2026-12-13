@@ -149,3 +149,5 @@ MIT, según la declaración del proyecto. Conservar los avisos de licencia de la
 dependencias y de cualquier componente reconstruido por separado.
 
 Las correcciones locales de la auditoría y sus límites se describen en [docs/CORRECCIONES-AUDITORIA-20261211.md](docs/CORRECCIONES-AUDITORIA-20261211.md).
+
+La [coordinación opcional con Time Machine](docs/time-machine-nightly.md) permite pausar las copias del Mac durante la cadena nocturna, con despertar por red y recuperación posterior. Requiere configuración privada en ambos equipos.
