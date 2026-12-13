@@ -154,4 +154,4 @@ La [coordinación opcional con Time Machine](docs/time-machine-nightly.md) permi
 
 Las [actualizaciones automáticas de aplicaciones Docker](docs/docker-auto-update.md) son opcionales, usan imágenes oficiales y conservan respaldos y ajustes con avisos por Telegram.
 
-Los dos informes completos se sustituyen por «Todo OK» a las 07:00 y [avisos por incidencias](docs/alertas.md); la consulta manual sigue disponible.
+Los dos informes completos se sustituyen por «Todo OK» a las 07:05 y [avisos por incidencias](docs/alertas.md); la consulta manual sigue disponible.

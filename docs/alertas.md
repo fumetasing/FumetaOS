@@ -14,6 +14,6 @@ Límites: el servidor no puede avisar de su apagado total ni de una caída de In
 
 ## Confirmación diaria
 
-`fumetaos-heartbeat.timer` ejecuta la comprobación a las 07:00 Europe/Madrid y envía exactamente «Todo OK» solo si todos sus resultados son correctos. Comprueba también servicios, espacio y memoria. No hace consultas SMART: consulta las unidades de las pruebas nocturnas. No es una certificación de ausencia de vulnerabilidades ni prueba de todas las funciones. Si la cadena nocturna aún está activa, no envía el OK.
+`fumetaos-heartbeat.timer` ejecuta la comprobación a las 07:05 Europe/Madrid y envía exactamente «Todo OK» solo si todos sus resultados son correctos. Comprueba también servicios, espacio y memoria. No consulta los discos: exige resultados SMART explícitos, correctos y de menos de 30 horas para SSD, HDD y WD USB, además de consultar las unidades de las pruebas nocturnas. Un fallo más reciente invalida un resultado anterior correcto. No es una certificación de ausencia de vulnerabilidades ni prueba de todas las funciones. Si la cadena nocturna aún está activa o alguna comprobación no es correcta, envía un aviso en vez del OK.
 
 Sin envío retroactivo al arrancar: `Persistent=false`. Deduplica por día y solo registra el envío después de que Telegram lo acepte. La falta de mensaje requiere revisar: puede ser servidor, tarea, red o Telegram. No confirma que la notificación haya llegado o sido leída en el teléfono.

@@ -1,5 +1,9 @@
 # FumetaOS Changelog
 
+## v2.4.81
+
+- Cambia la confirmación diaria a las 07:05 y exige evidencia SMART correcta y reciente de los tres discos. Si falta, falla o supera 30 horas, envía un aviso en lugar de «Todo OK». No despierta discos ni inicia pruebas adicionales.
+
 ## v2.4.80
 
 - Sustituye los dos informes diarios por «Todo OK» a las 07:00, solo tras comprobaciones correctas; conserva la consulta manual y la vigilancia cada cinco minutos.

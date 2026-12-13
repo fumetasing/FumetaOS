@@ -48,6 +48,11 @@ def collect(base):
             results[name] = (r.returncode, text or 'La comprobación no pudo completarse. Revisar el journal.')
         except (OSError, subprocess.SubprocessError):
             results[name] = (20, 'La comprobación no pudo completarse. Revisar el journal.')
+    try:
+        smart = execute(['python3', '-B', str(base / 'core/smart-nightly-status.py')], 40)
+        results['SMART'] = (smart.returncode, smart.stdout.strip() or 'No se pudo confirmar SMART')
+    except (OSError, subprocess.SubprocessError):
+        results['SMART'] = (20, 'No se pudo confirmar SMART')
     # Catch pre-start failures (including Time Machine coordination) and SMART
     # failures without touching disks or reading credentials/log contents.
     for unit in ('fumetaos-nightly.service', 'fumetaos-smart-test.service',
@@ -73,6 +78,12 @@ def process(state, results, send):
 
 def heartbeat(state, results, send, day):
     if not results or any(code != 0 for code, _ in results.values()):
+        problems = {name: detail for name, (code, detail) in results.items() if code != 0}
+        key = day + ':' + ','.join(sorted(problems))
+        if state.get('_heartbeat_problem') != key:
+            message = '\n\n'.join(name + ': ' + detail for name, detail in problems.items())
+            send('⚠️ No puedo confirmar «Todo OK»\n\n' + (message[:2800] or 'La cadena nocturna sigue activa; comprobaciones pendientes.'))
+            state['_heartbeat_problem'] = key
         return False
     if state.get('_heartbeat_day') != day:
         send('Todo OK')
