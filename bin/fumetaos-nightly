@@ -7,6 +7,7 @@ VERIFY_STAMP=/var/lib/fumetaos/nightly-verify-last-success
 TRIM_STAMP=/var/lib/fumetaos/nightly-trim-last-success
 STATUS_FILE=/var/lib/fumetaos-nightly-status
 LOCK_FILE=/run/lock/fumetaos-nightly.lock
+DOCKER_UPDATE_CONFIG=/etc/fumetaos/docker-auto-update.json
 declare -a FAILED=()
 
 print_plan() {
@@ -16,6 +17,7 @@ print_plan() {
 		'después → copia de recuperación' \
 		'después → espejo general a Data WD' \
 		'después → actualización de Ubuntu' \
+		'después → actualizaciones oficiales de aplicaciones Docker (si están configuradas)' \
 		'después → limpieza segura de Docker' \
 		'los lunes, después → TRIM del SSD (o pendiente tras un lunes perdido)' \
 		'los lunes, después → verificación cifrada' \
@@ -115,6 +117,13 @@ nightly_run() {
 	run_step 'Copia de recuperación' fumetaos-recovery-backup.service
 	run_step 'Espejo general → Data WD' fumetaos-mac-backup.service
 	run_step 'Actualización de Ubuntu' fumetaos-system-upgrade.service
+	if [ -f "$DOCKER_UPDATE_CONFIG" ]; then
+		if [ "${#FAILED[@]}" -eq 0 ]; then
+			run_step 'Actualización de aplicaciones Docker' fumetaos-docker-update.service
+		else
+			echo 'ℹ️ Actualizaciones Docker omitidas: un paso previo no terminó correctamente'
+		fi
+	fi
 	run_step 'Limpieza segura de Docker' fumetaos-docker-clean.service
 
 	if trim_due; then

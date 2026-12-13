@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## v2.4.79
+
+- Añade actualizaciones oficiales de las cinco aplicaciones Docker a la cadena nocturna, después de las copias correctas, con política explícita y sin temporizador adicional.
+- Conserva montajes, puertos, usuarios y entorno; comprueba preferencias y silencio persistente de FileZilla, aceleración de Jellyfin y DNS UDP/TCP de AdGuard.
+- Guarda dos respaldos de actualizaciones correctas por aplicación, protege sus imágenes frente a la limpieza e intenta recuperar datos e imagen exacta si falla la validación.
+- Envía Telegram por actualización correcta o error de intento; registra fallos de entrega por separado. Sin novedades no envía mensajes.
+- No reconstruye imágenes. Admite mínimos de seguridad configurables; la instalación actual vuelve a las imágenes oficiales por elección expresa del administrador, aun retirando las correcciones locales anteriores.
+
 ## v2.4.78
 
 - Añade coordinación opcional de Time Machine antes y después de la cadena nocturna, con restauración del estado automático anterior incluso al fallar la cadena.

@@ -16,6 +16,7 @@ BASE_UNITS=(
     fumetaos-recovery-backup.service
     fumetaos-mac-backup.service
     fumetaos-system-upgrade.service
+    fumetaos-docker-update.service
     fumetaos-docker-clean.service
 )
 
@@ -67,6 +68,8 @@ run_case() {
         STATUS_FILE="$TEST_DIR/$case_name/status"
         # shellcheck disable=SC2034
         LOCK_FILE="$TEST_DIR/$case_name/lock"
+        DOCKER_UPDATE_CONFIG="$TEST_DIR/$case_name/docker-policy"
+        touch "$DOCKER_UPDATE_CONFIG"
         TEST_LOG="$TEST_DIR/$case_name/units"
         FAIL_UNIT="$fail_unit"
         # shellcheck disable=SC2034
@@ -154,4 +157,7 @@ assert_units trim_missing "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short
 result="$(run_case verify_missing 3 2026-11 4)"
 assert_status verify_missing 0 "$result"
 assert_units verify_missing "${BASE_UNITS[@]}" fumetaos-recovery-verify.service fumetaos-smart-short-test.service
-echo '✅ Diecisiete escenarios simulados correctos; ninguna tarea real iniciada.'
+result="$(run_case docker_update_failure 2 2026-11 3 fumetaos-docker-update.service)"
+assert_status docker_update_failure 20 "$result"
+assert_field docker_update_failure failed 'Actualización de aplicaciones Docker'
+echo '✅ Dieciocho escenarios simulados correctos; ninguna tarea real iniciada.'

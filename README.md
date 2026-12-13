@@ -151,3 +151,5 @@ dependencias y de cualquier componente reconstruido por separado.
 Las correcciones locales de la auditoría y sus límites se describen en [docs/CORRECCIONES-AUDITORIA-20261211.md](docs/CORRECCIONES-AUDITORIA-20261211.md).
 
 La [coordinación opcional con Time Machine](docs/time-machine-nightly.md) permite pausar las copias del Mac durante la cadena nocturna, con despertar por red y recuperación posterior. Requiere configuración privada en ambos equipos.
+
+Las [actualizaciones automáticas de aplicaciones Docker](docs/docker-auto-update.md) son opcionales, usan imágenes oficiales y conservan respaldos y ajustes con avisos por Telegram.

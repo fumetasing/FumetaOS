@@ -1,0 +1,452 @@
+#!/usr/bin/python3
+"""Actualizaciones oficiales de los proyectos autorizados, con recuperación privada."""
+import argparse
+import copy
+import datetime
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+import yaml
+
+CONFIG = Path('/etc/fumetaos/docker-auto-update.json')
+BACKUPS = Path('/var/backups/fumetaos-docker-updates')
+PROTECTED = Path('/var/lib/fumetaos/docker-update-protected-images')
+STATUS = Path('/var/lib/fumetaos/docker-update-status.json')
+SILENCE = 'fumetaos-filezilla-silencio.service'
+ABORT = False
+
+
+def interrupt(signum, frame):
+    global ABORT
+    ABORT = True
+    raise RuntimeError('Actualización interrumpida por una señal de parada')
+
+
+def run(args, timeout=120, env=None):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
+    if result.returncode:
+        # La salida de Compose, tar o la aplicación puede incluir datos privados.
+        raise RuntimeError('Falló la operación: ' + args[0] + ' ' + args[1])
+    return result.stdout.strip()
+
+
+def inspect(name, image=False):
+    return json.loads(run(['docker', 'image', 'inspect', name] if image else ['docker', 'inspect', name]))[0]
+
+
+def atomic(path, content, mode=0o600):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix='.' + path.name, dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def trusted(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise RuntimeError('Archivo de administración inseguro')
+
+
+def policy():
+    trusted(CONFIG)
+    data = json.loads(CONFIG.read_text())
+    if not 1 <= data['keep_backups'] <= 5:
+        raise ValueError('Retención no válida')
+    names = set()
+    for app in data['apps']:
+        if not re.fullmatch(r'[a-z0-9][a-z0-9_.-]+', app['name']) or app['name'] in names:
+            raise ValueError('Nombre de aplicación inválido o duplicado')
+        names.add(app['name'])
+        if not re.fullmatch(r'(?:linuxserver/(?:jellyfin|filezilla|transmission)|adguard/adguardhome|alpine):[a-zA-Z0-9_.-]+', app['image']):
+            raise ValueError('Referencia oficial no autorizada')
+    return data
+
+
+def signature(container):
+    return {'host': container['HostConfig'], 'user': container['Config']['User'],
+            'mounts': sorted((m['Source'], m['Destination'], m['RW'], m['Type'], m.get('Propagation', '')) for m in container['Mounts'])}
+
+
+def context(container):
+    labels = container['Config']['Labels']
+    project = labels['com.docker.compose.project']
+    path = Path(labels['com.docker.compose.project.config_files'])
+    if ',' in str(path) or not path.is_relative_to('/var/lib/casaos/apps'):
+        raise ValueError('Proyecto Compose no admitido')
+    trusted(path)
+    text = path.read_text()
+    data = yaml.safe_load(text)
+    if len(data['services']) != 1:
+        raise ValueError('El proyecto requiere una política para varios servicios')
+    env = dict(os.environ, AppID=project)
+    command = ['docker', 'compose', '--project-directory', str(path.parent), '-p', project, '-f', str(path)]
+    return path, text, data, command, env
+
+
+def private_paths(container):
+    paths = []
+    for mount in container['Mounts']:
+        path = Path(mount['Source'])
+        if mount['Type'] == 'bind' and mount['RW'] and path.is_relative_to('/DATA/AppData'):
+            if path.is_symlink() or not path.is_dir():
+                raise ValueError('Directorio privado no admitido')
+            paths.append(path)
+    paths = sorted(set(paths), key=lambda p: len(p.parts))
+    return [p for p in paths if not any(other in p.parents for other in paths)]
+
+
+def protected_images():
+    images = set()
+    if BACKUPS.exists():
+        for path in BACKUPS.glob('*/*/manifest.json'):
+            data = json.loads(path.read_text())
+            images.add(data['old_image'])
+    if not all(re.fullmatch(r'sha256:[0-9a-f]{64}', value) for value in images):
+        raise ValueError('Lista de imágenes protegidas inválida')
+    atomic(PROTECTED, ''.join(x + '\n' for x in sorted(images)), 0o644)
+
+
+def official_service(service, reference):
+    service['image'] = reference
+    keys = ('io.fumetaos.security.base-image', 'io.fumetaos.security.overlay')
+    labels = service.get('labels', {})
+    if isinstance(labels, dict):
+        for key in keys:
+            labels.pop(key, None)
+    elif isinstance(labels, list):
+        service['labels'] = [value for value in labels if value.split('=', 1)[0] not in keys]
+
+
+def minimum_packages(app, image):
+    for package, minimum in app.get('minimum_packages', {}).items():
+        version = run(['docker', 'run', '--rm', '--network', 'none', '--read-only', '--cap-drop', 'ALL',
+                       '--security-opt', 'no-new-privileges', '--entrypoint', '/usr/bin/dpkg-query', image,
+                       '-W', '-f=${Version}', package], timeout=30)
+        if subprocess.run(['dpkg', '--compare-versions', version, 'ge', minimum],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+            raise ValueError('La imagen oficial aún no incorpora la corrección conocida de ' + package)
+
+
+def health(app, container, timeout=120):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        current = inspect(app['name'])
+        healthy = current['State']['Status'] == 'running'
+        if container['State'].get('Health') or current['State'].get('Health'):
+            healthy = healthy and current['State'].get('Health', {}).get('Status') == 'healthy'
+        if healthy and app.get('url'):
+            try:
+                code = run(['curl', '-k', '-s', '--connect-timeout', '3', '--max-time', '5', '-o', '/dev/null',
+                            '-w', '%{http_code}', app['url']], timeout=8)
+                healthy = int(code) in app['codes']
+            except (RuntimeError, ValueError, subprocess.TimeoutExpired):
+                healthy = False
+        if healthy:
+            if app.get('dns'):
+                for transport in ([], ['+tcp']):
+                    answer = run(['dig', '+time=3', '+tries=1', '+noall', '+comments', '@' + app['dns'],
+                                  'example.com', 'A', *transport], timeout=8)
+                    if 'status: NOERROR' not in answer:
+                        raise RuntimeError('DNS no responde correctamente')
+            if app.get('silence'):
+                run(['systemctl', 'is-active', '--quiet', SILENCE])
+                # El servicio persistente sigue actuando cada dos segundos; verificar ambos silencios.
+                for kind in ('sink', 'source'):
+                    answer = run(['docker', 'exec', '--user', 'abc', '-e', 'PULSE_SERVER=unix:/config/.XDG/pulse/native',
+                                  app['name'], 'pactl', 'get-' + kind + '-mute', '@DEFAULT_' + kind.upper() + '@'])
+                    if not re.search(r':\s*yes\s*$', answer):
+                        time.sleep(2)
+                        answer = run(['docker', 'exec', '--user', 'abc', '-e', 'PULSE_SERVER=unix:/config/.XDG/pulse/native',
+                                      app['name'], 'pactl', 'get-' + kind + '-mute', '@DEFAULT_' + kind.upper() + '@'])
+                        if not re.search(r':\s*yes\s*$', answer):
+                            raise RuntimeError('FileZilla no confirma el silencio de ' + kind)
+            return current
+        time.sleep(2)
+    raise RuntimeError('No se confirmó la salud de la aplicación')
+
+
+def graphics_probe(app, image, paths):
+    if app['name'] != 'jellyfin':
+        return
+    files = [p / 'encoding.xml' for p in paths if (p / 'encoding.xml').is_file()]
+    if not files:
+        raise RuntimeError('No se encuentra la configuración gráfica')
+    root = ET.parse(files[0]).getroot()
+    if root.findtext('HardwareAccelerationType') != 'vaapi':
+        return
+    device = root.findtext('VaapiDevice')
+    if device != '/dev/dri/renderD128':
+        raise RuntimeError('La prueba gráfica requiere revisar el dispositivo configurado')
+    run(['docker', 'run', '--rm', '--network', 'none', '--read-only', '--cap-drop', 'ALL',
+         '--security-opt', 'no-new-privileges', '--device', device + ':' + device,
+         '--entrypoint', '/usr/lib/jellyfin-ffmpeg/ffmpeg', image, '-hide_banner', '-v', 'error',
+         '-init_hw_device', 'vaapi=va:' + device, '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25',
+         '-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi', '-frames:v', '25', '-f', 'null', '-'], timeout=45)
+
+
+def filezilla_settings(paths):
+    result = {}
+    for base in paths:
+        root = base / '.config/filezilla'
+        if not root.is_dir():
+            continue
+        for path in root.glob('*.xml'):
+            if path.name == 'filezilla.xml':
+                settings = {e.get('name'): e.text for e in ET.parse(path).getroot().iter('Setting')}
+                # Estos dos campos describen la versión, no preferencias del usuario.
+                for name in ('Last version', 'Greeting version'):
+                    settings.pop(name, None)
+                result[str(path)] = settings
+            else:
+                result[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if not result:
+        raise RuntimeError('No se encontraron los ajustes de FileZilla')
+    return result
+
+
+def same_settings(before, after):
+    for path, value in before.items():
+        if isinstance(value, dict):
+            if not isinstance(after.get(path), dict) or any(k not in after[path] or after[path][k] != v for k, v in value.items()):
+                return False
+        elif after.get(path) != value:
+            return False
+    return True
+
+
+def retention(name, keep):
+    folder = BACKUPS / name
+    successful = []
+    for path in sorted(folder.glob('*/manifest.json'), reverse=True):
+        if json.loads(path.read_text()).get('result') == 'success':
+            successful.append(path.parent)
+    for path in successful[keep:]:
+        if path.is_symlink() or path.parent != folder:
+            raise RuntimeError('Ruta de retención inesperada')
+        shutil.rmtree(path)
+    protected_images()
+
+
+def jellyfin_settings(paths):
+    for path in paths:
+        file = path / 'encoding.xml'
+        if file.is_file():
+            root = ET.parse(file).getroot()
+            names = ('HardwareAccelerationType', 'VaapiDevice', 'EnableHardwareEncoding', 'EnableTonemapping',
+                     'EnableVppTonemapping', 'HardwareDecodingCodecs')
+            return {name: ET.tostring(root.find(name), encoding='unicode').strip() if root.find(name) is not None else None for name in names}
+    raise RuntimeError('No se encuentra la configuración de aceleración de Jellyfin')
+
+
+def notify(name, result):
+    title = {'jellyfin': 'Jellyfin', 'big-bear-linuxserver-filezilla-app-1': 'FileZilla',
+             'adguard-home': 'AdGuard Home', 'transmission': 'Transmission',
+             'maquinas-virtuales': 'Máquinas virtuales'}.get(name, name)
+    if result['result'] == 'updated':
+        if result.get('transition_to_official'):
+            message = '✅ Docker: ' + title + ' sustituido por imagen oficial satisfactoriamente.\n' + result['new_version'] + '\nConfiguración y montajes comprobados.'
+        else:
+            message = '✅ Docker: ' + title + ' actualizado satisfactoriamente.\n' + result['old_version'] + ' → ' + result['new_version'] + '\nConfiguración y montajes comprobados.'
+        if 'filezilla' in name:
+            message += '\nSilencio de salida y micrófono comprobado.'
+    elif result['result'] == 'failed':
+        message = '🔴 Docker: error al actualizar ' + title + '.\n' + result['detail']
+    else:
+        return
+    response = subprocess.run(['/opt/fumetaos/bin/telegram-notify'], input=message, text=True,
+                              capture_output=True, timeout=40)
+    if response.returncode:
+        raise RuntimeError('No se pudo entregar el aviso de Telegram')
+
+
+def image_version(image):
+    labels = image.get('Config', {}).get('Labels') or {}
+    value = labels.get('build_version') or labels.get('org.opencontainers.image.version')
+    return str(value)[:180] if value else image['Id'][:19]
+
+
+def update(app, keep):
+    old = inspect(app['name'])
+    if not old['State']['Running']:
+        return {'result': 'stopped', 'detail': 'Se respeta su estado; no se inicia'}
+    path, original, data, compose, env = context(old)
+    paths = private_paths(old)
+    snapshot = signature(old)
+    original_id = old['Id']
+    old_info = inspect(old['Image'], image=True)
+    old_version = image_version(old_info)
+    old_custom = bool((old_info.get('Config', {}).get('Labels') or {}).get('io.fumetaos.security.overlay'))
+    if app.get('silence'):
+        health(app, old, timeout=15)
+    run(['docker', 'pull', app['image']], timeout=900)
+    candidate = inspect(app['image'], image=True)
+    if candidate['Id'] == old['Image']:
+        return {'result': 'current'}
+    # Eliminar dependencia de latest también durante una recuperación.
+    repository = app['image'].rsplit(':', 1)[0]
+    refs = [r for r in candidate.get('RepoDigests', []) if r.split('@')[0] in (repository, 'docker.io/' + repository)]
+    if not refs:
+        raise RuntimeError('No se pudo fijar la imagen oficial por digest')
+    reference = repository + '@' + refs[0].split('@')[1]
+    try:
+        minimum_packages(app, candidate['Id'])
+    except (RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+        return {'result': 'pending_security', 'detail': str(error)}
+    graphics_probe(app, candidate['Id'], paths)
+    # Evitar repetir cada noche la misma migración fallida y llenar el disco de respaldos.
+    for manifest in (BACKUPS / app['name']).glob('*/manifest.json'):
+        prior = json.loads(manifest.read_text())
+        if prior.get('candidate') == candidate['Id'] and prior.get('result') in ('rollback', 'rollback_failed', 'pending'):
+            return {'result': 'blocked', 'detail': 'La misma imagen requiere revisar el intento anterior'}
+    # Preparar copia consistente solo de datos de aplicación, nunca medios o discos de VM.
+    total = sum(p.stat().st_size for base in paths for p in base.rglob('*') if p.is_file() and not p.is_symlink())
+    BACKUPS.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if shutil.disk_usage(BACKUPS).free < total * 2 + 1024**3:
+        raise RuntimeError('Espacio insuficiente para respaldar la actualización')
+    current = inspect(app['name'])
+    if current['Id'] != original_id or path.read_text() != original:
+        raise RuntimeError('La aplicación cambió durante la preparación')
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    parent = BACKUPS / app['name']
+    parent.mkdir(exist_ok=True, mode=0o700)
+    backup = Path(tempfile.mkdtemp(prefix=stamp + '-', dir=parent))
+    backup.chmod(0o700)
+    atomic(backup / 'compose.yml', original)
+    manifest = {'old_image': old['Image'], 'candidate': candidate['Id'], 'result': 'pending', 'name': app['name']}
+    atomic(backup / 'manifest.json', json.dumps(manifest) + '\n')
+    protected_images()
+    changed = False
+    stopped = False
+    try:
+        run(['docker', 'stop', '-t', '60', app['name']], timeout=90)
+        stopped = True
+        if paths:
+            run(['tar', '--acls', '--xattrs', '--numeric-owner', '--one-file-system', '-czf', str(backup / 'data.tar.gz'),
+                 '-C', '/', *[str(p).lstrip('/') for p in paths]], timeout=900)
+            run(['tar', '-tzf', str(backup / 'data.tar.gz')], timeout=900)
+        baseline = filezilla_settings(paths) if app.get('silence') else None
+        graphics = jellyfin_settings(paths) if app['name'] == 'jellyfin' else None
+        service = next(iter(data['services'].values()))
+        official_service(service, reference)
+        mode = stat.S_IMODE(path.stat().st_mode)
+        atomic(path, yaml.safe_dump(data, sort_keys=False, allow_unicode=True), mode)
+        run(compose + ['config', '--quiet'], env=env)
+        changed = True
+        run(compose + ['up', '-d', '--no-deps', '--pull', 'never'], timeout=180, env=env)
+        current = health(app, old)
+        if signature(current) != snapshot:
+            raise RuntimeError('Cambió un montaje, puerto, usuario o ajuste del contenedor')
+        configured = json.loads(run(compose + ['config', '--format', 'json'], env=env))
+        expected_env = next(iter(configured['services'].values())).get('environment', {})
+        actual_env = dict(x.split('=', 1) for x in current['Config'].get('Env', []) if '=' in x)
+        if any(v is not None and actual_env.get(k) != str(v) for k, v in expected_env.items()):
+            raise RuntimeError('Cambió el entorno configurado')
+        if baseline is not None and not same_settings(baseline, filezilla_settings(paths)):
+            raise RuntimeError('FileZilla cambió sus preferencias o conexiones guardadas')
+        if graphics is not None and graphics != jellyfin_settings(paths):
+            raise RuntimeError('Jellyfin cambió los ajustes de aceleración gráfica')
+        run(['/usr/local/libexec/fumetaos/fumetaos-docker-firewall-status'])
+        manifest['result'] = 'success'
+        atomic(backup / 'manifest.json', json.dumps(manifest) + '\n')
+        retention(app['name'], keep)
+        return {'result': 'updated', 'image': reference, 'backup': str(backup), 'old_version': old_version, 'new_version': image_version(candidate), 'transition_to_official': old_custom}
+    except Exception as cause:
+        reason = str(cause) if isinstance(cause, RuntimeError) else type(cause).__name__
+        try:
+            if changed:
+                existing = subprocess.run(['docker', 'inspect', app['name']], capture_output=True, text=True)
+                if existing.returncode == 0:
+                    run(['docker', 'stop', '-t', '30', app['name']], timeout=60)
+                if paths:
+                    for p in paths:
+                        quarantine = p.with_name(p.name + '.failed-update-' + backup.name)
+                        p.rename(quarantine)
+                    run(['tar', '--acls', '--xattrs', '--numeric-owner', '-xzf', str(backup / 'data.tar.gz'), '-C', '/'], timeout=900)
+            old_data = yaml.safe_load(original)
+            next(iter(old_data['services'].values()))['image'] = old['Image']
+            atomic(path, yaml.safe_dump(old_data, sort_keys=False, allow_unicode=True), stat.S_IMODE(path.stat().st_mode))
+            if stopped:
+                run(compose + ['up', '-d', '--no-deps', '--pull', 'never'], timeout=180, env=env)
+                health(app, old)
+            manifest['result'] = 'rollback'
+        except Exception:
+            manifest['result'] = 'rollback_failed'
+        atomic(backup / 'manifest.json', json.dumps(manifest) + '\n')
+        protected_images()
+        raise RuntimeError('Actualización fallida: ' + reason + '; resultado de recuperación: ' + manifest['result'] + '; respaldo: ' + str(backup)) from None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true', help='Solo validar política y proyectos, sin descargar ni actualizar')
+    parser.add_argument('--only', action='append', metavar='CONTENEDOR', help='Limitar esta ejecución a una aplicación autorizada; repetible')
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        parser.error('Requiere root')
+    os.umask(0o077)
+    config = policy()
+    if args.only:
+        names = {app['name'] for app in config['apps']}
+        if not set(args.only) <= names:
+            parser.error('Aplicación no incluida en la política')
+        config['apps'] = [app for app in config['apps'] if app['name'] in args.only]
+    with open('/run/lock/fumetaos-docker-update.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.check:
+            for app in config['apps']:
+                context(inspect(app['name']))
+            print('Política y proyectos comprobados; no se han descargado imágenes ni detenido aplicaciones.')
+            return 0
+        signal.signal(signal.SIGTERM, interrupt)
+        signal.signal(signal.SIGINT, interrupt)
+        results = {}
+        delivery_failed = False
+        for app in config['apps']:
+            try:
+                results[app['name']] = update(app, config['keep_backups'])
+            except Exception as error:
+                detail = str(error) if isinstance(error, RuntimeError) else type(error).__name__
+                results[app['name']] = {'result': 'failed', 'detail': detail}
+            try:
+                notify(app['name'], results[app['name']])
+            except (RuntimeError, OSError, subprocess.SubprocessError):
+                delivery_failed = True
+                results[app['name']]['telegram_error'] = True
+                print('No se pudo entregar el aviso de Telegram de ' + app['name'], file=sys.stderr)
+            print(app['name'] + ': ' + results[app['name']]['result'], flush=True)
+            if ABORT:
+                break
+            if results[app['name']]['result'] == 'failed' and 'rollback_failed' in results[app['name']].get('detail', ''):
+                break  # No seguir si un servicio esencial no pudo recuperarse.
+        failed = delivery_failed or any(x['result'] in ('failed', 'blocked') for x in results.values())
+        pending = any(x['result'] == 'pending_security' for x in results.values())
+        atomic(STATUS, json.dumps({'date': datetime.datetime.now().isoformat(), 'apps': results}, ensure_ascii=False, indent=2) + '\n', 0o644)
+        return 20 if failed else 10 if pending else 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        print(str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__, file=sys.stderr)
+        sys.exit(20)
