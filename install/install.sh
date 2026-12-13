@@ -15,9 +15,9 @@ BACKUP_DIR="/mnt/datos/backups/fumetaos"
 
 FUMETAOS_TIMERS="
 fumetaos-watch.timer
+fumetaos-heartbeat.timer
 fumetaos-history.timer
 fumetaos-history-clean.timer
-fumetaos-report.timer
 fumetaos-nightly.timer
 fumetaos-timecapsule-watch.timer
 "
@@ -305,6 +305,13 @@ instalar() {
 
 	echo
 	echo "⏱️ Activando timers"
+
+	# Informes disponibles a demanda; sin envíos periódicos.
+	mkdir -p /etc/fumetaos
+	touch /etc/fumetaos/alerts-only
+	chown root:root /etc/fumetaos/alerts-only
+	chmod 644 /etc/fumetaos/alerts-only
+	systemctl disable --now fumetaos-report.timer 2>/dev/null || true
 
 	for TIMER in $FUMETAOS_TIMERS; do
 		systemctl enable "$TIMER"

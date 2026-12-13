@@ -118,5 +118,6 @@ watch_run() {
 	python3 -B "$CORE_DIR/watch-resources.py" \
 		--ssd "$SSD_DEVICE" --hdd "$HDD_DEVICE" \
 		--warning "$DISK_WARNING" --critical "$DISK_CRITICAL"
+	python3 -B "$CORE_DIR/watch-alerts.py"
 
 }

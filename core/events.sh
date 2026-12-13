@@ -88,6 +88,10 @@ event_send() {
 		"$TITLE" \
 		"$MESSAGE"
 
+	if [ -f /etc/fumetaos/alerts-only ] && { [ "$TYPE" = info ] || [ "$TYPE" = recovery ]; }; then
+		return 0
+	fi
+
 	DATE=$(date '+%d/%m/%Y %H:%M')
 
 	TEXT="

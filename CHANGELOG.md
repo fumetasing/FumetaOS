@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.80
+
+- Sustituye los dos informes diarios por «Todo OK» a las 07:00, solo tras comprobaciones correctas; conserva la consulta manual y la vigilancia cada cinco minutos.
+- Añade avisos de incidencias persistentes y acciones pendientes con deduplicación, reintento de entrega y exclusión del mantenimiento nocturno. No consulta SMART desde el nuevo monitor.
+- El modo privado de solo incidencias silencia éxitos Docker y recuperaciones informativas; mantiene avisos de error. Los reinicios pendientes los avisa el monitor sin repetirlos cada noche.
+
 ## v2.4.79
 
 - Añade actualizaciones oficiales de las cinco aplicaciones Docker a la cadena nocturna, después de las copias correctas, con política explícita y sin temporizador adicional.

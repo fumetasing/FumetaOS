@@ -1,0 +1,11 @@
+[Unit]
+Description=Enviar Todo OK solo tras comprobaciones correctas
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=server
+WorkingDirectory=/opt/fumetaos
+ExecStart=/usr/bin/python3 -B /opt/fumetaos/core/watch-alerts.py --heartbeat
+TimeoutStartSec=30min

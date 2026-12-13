@@ -259,6 +259,8 @@ def jellyfin_settings(paths):
 
 
 def notify(name, result):
+    if result['result'] == 'updated' and Path('/etc/fumetaos/alerts-only').is_file():
+        return
     title = {'jellyfin': 'Jellyfin', 'big-bear-linuxserver-filezilla-app-1': 'FileZilla',
              'adguard-home': 'AdGuard Home', 'transmission': 'Transmission',
              'maquinas-virtuales': 'Máquinas virtuales'}.get(name, name)

@@ -15,6 +15,14 @@ DIGEST = 'sha256:' + '3' * 64
 
 
 class AutoUpdateTests(unittest.TestCase):
+    def test_alerts_only_suppresses_success_but_not_error(self):
+        with patch.object(Path, 'is_file', return_value=True), patch.object(M['notify'].__globals__['subprocess'], 'run') as run:
+            M['notify']('jellyfin', {'result': 'updated'})
+            run.assert_not_called()
+            run.return_value.returncode = 0
+            M['notify']('jellyfin', {'result': 'failed', 'detail': 'restaurada'})
+            run.assert_called_once()
+
     def test_signature_includes_routes_permissions_and_ports(self):
         c = dict(HostConfig={'PortBindings': {}, 'Devices': []}, Config={'User': '1000'},
                  Mounts=[dict(Source='/data', Destination='/files', RW=True, Type='bind')])
