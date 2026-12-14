@@ -71,6 +71,16 @@ class AlertsTests(unittest.TestCase):
             alerts.heartbeat(state, {'apps': (0, '')}, fail, '2026-12-14')
         self.assertNotIn('_heartbeat_day', state)
 
+    def test_duplicate_chain_alerts_are_coalesced(self):
+        results={'backups':(20,'Copia local fallida'),'nightly':(20,'Falló: Copia local'),
+                 'fumetaos-nightly.service':(20,'fallo'),'fumetaos-backup.service':(20,'fallo')}
+        grouped=alerts.coalesce(results)
+        self.assertEqual([k for k,v in grouped.items() if v[0]],['backups'])
+
+    def test_unrelated_chain_error_is_not_hidden(self):
+        grouped=alerts.coalesce({'backups':(20,'fallo'),'nightly':(20,'Falló: Actualización de Ubuntu')})
+        self.assertEqual(grouped['nightly'][0],20)
+
     def test_no_smart_module(self):
         self.assertNotIn('smart', alerts.MODULES)
 

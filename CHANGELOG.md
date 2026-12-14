@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.82
+
+- Corrige los permisos de directorios públicos creados por el sincronizador bajo umask restrictiva; conserva los permisos de las credenciales privadas.
+- Completa la cobertura SMART del lunes con una prueba corta del WD USB después de las largas internas, dentro de la cadena nocturna y bajo el mismo bloqueo.
+- Agrupa avisos de copia/cadena/unidad para la misma causa y considera correcta la entrega de un aviso de problemas del heartbeat. Reconoce una copia local reintentada correctamente sin borrar el histórico fallido.
+
 ## v2.4.81
 
 - Cambia la confirmación diaria a las 07:05 y exige evidencia SMART correcta y reciente de los tres discos. Si falta, falla o supera 30 horas, envía un aviso en lugar de «Todo OK». No despierta discos ni inicia pruebas adicionales.

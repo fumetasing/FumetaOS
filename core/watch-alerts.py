@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import subprocess
 import os
+import re
 import tempfile
 
 MODULES = ('apps', 'security', 'timers', 'backups', 'nightly',
@@ -63,6 +64,20 @@ def collect(base):
                  'fumetaos-system-upgrade.service', 'fumetaos-heartbeat.service'):
         r = execute(['systemctl', 'show', unit, '-p', 'ActiveState', '--value'], 10)
         results[unit] = (20, unit + ': unidad fallida o no consultable.') if r.returncode or r.stdout.strip() == 'failed' else (0, '')
+    return coalesce(results)
+
+
+def coalesce(results):
+    # The chain and its failed units are consequences, not separate incidents.
+    if results.get('backups', (0, ''))[0] and re.search(r'^\s*Falló:\s*Copia local\s*$', results.get('nightly', (0, ''))[1], re.M):
+        results['nightly'] = (0, 'Incidencia incluida en el aviso de copia local')
+    for unit, section in (('fumetaos-backup.service', 'backups'),
+                          ('fumetaos-nightly.service', 'nightly'),
+                          ('fumetaos-smart-test.service', 'SMART'),
+                          ('fumetaos-smart-short-test.service', 'SMART'),
+                          ('fumetaos-docker-update.service', 'docker-auto-update')):
+        if results.get(section, (0, ''))[0] or (unit == 'fumetaos-nightly.service' and results.get('backups', (0, ''))[0]):
+            results[unit] = (0, 'Incidencia incluida en ' + section)
     return results
 
 
@@ -126,8 +141,8 @@ def main():
             finally:
                 if os.path.exists(temporary):
                     os.unlink(temporary)
-    if not healthy:
-        raise SystemExit(20)
+    # A delivered warning is a successful heartbeat execution, not a second fault.
+    # Delivery/execution exceptions still fail the service and remain visible.
 
 
 if __name__ == '__main__':

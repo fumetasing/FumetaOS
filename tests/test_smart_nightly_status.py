@@ -23,6 +23,9 @@ class SmartEvidenceTests(unittest.TestCase):
  def test_usb_not_assumed_from_internal_disks(self):
   records=[event('✅ HDD Datos: prueba larga completada correctamente',unit=m.LONG),event('✅ SSD Sistema: prueba larga terminada y SMART correcto',unit=m.LONG)]
   code,text=m.evaluate(records,NOW);self.assertEqual(code,20);self.assertIn('USB WD',text)
+ def test_monday_usb_short_completes_three_disk_evidence(self):
+  records=[event('✅ HDD Datos: prueba larga completada correctamente',unit=m.LONG),event('✅ SSD Sistema: prueba larga terminada y SMART correcto',unit=m.LONG),event('✅ USB WD: prueba corta terminada sin errores; salud SMART correcta',unit=m.LONG)]
+  self.assertEqual(m.evaluate(records,NOW)[0],0)
  def test_wrong_unit_and_service_success_not_evidence(self):
   self.assertEqual(m.evaluate([event(GOOD,unit='other.service'),event('Finished successfully')],NOW)[0],20)
 

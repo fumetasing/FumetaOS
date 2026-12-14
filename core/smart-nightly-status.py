@@ -32,6 +32,8 @@ def evaluate(records, now):
         elif message.startswith('✅ HDD y SSD: pruebas SMART cortas terminadas sin errores; salud SMART correcta'):
             for name in DRIVES[:2]:
                 status[name] = (True, timestamp)
+        elif message == '✅ USB WD: prueba corta terminada sin errores; salud SMART correcta':
+            status['USB WD'] = (True, timestamp)
         elif message == '✅ HDD Datos: prueba larga completada correctamente':
             status['HDD Datos'] = (True, timestamp)
         elif message == '✅ SSD Sistema: prueba larga terminada y SMART correcto':
