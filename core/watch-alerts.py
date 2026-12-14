@@ -101,7 +101,7 @@ def heartbeat(state, results, send, day):
             state['_heartbeat_problem'] = key
         return False
     if state.get('_heartbeat_day') != day:
-        send('Todo OK')
+        send('🟢 Todo Ok!')
         state['_heartbeat_day'] = day
     return True
 

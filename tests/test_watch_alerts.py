@@ -52,9 +52,9 @@ class AlertsTests(unittest.TestCase):
         state, messages = {}, []
         for _ in range(2):
             self.assertTrue(alerts.heartbeat(state, {'apps': (0, '')}, messages.append, '2026-12-14'))
-        self.assertEqual(messages, ['Todo OK'])
+        self.assertEqual(messages, ['🟢 Todo Ok!'])
         self.assertTrue(alerts.heartbeat(state, {'apps': (0, '')}, messages.append, '2026-12-15'))
-        self.assertEqual(messages, ['Todo OK', 'Todo OK'])
+        self.assertEqual(messages, ['🟢 Todo Ok!', '🟢 Todo Ok!'])
 
     def test_heartbeat_warns_on_failure_or_maintenance(self):
         for results in ({}, {'apps': (20, 'fallo')}, {'reboot': (10, 'reinicio')}):

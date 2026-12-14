@@ -1,5 +1,9 @@
 # FumetaOS Changelog
 
+## v2.4.85
+
+- La confirmación diaria de las 07:05 muestra exactamente «🟢 Todo Ok!». Conserva todas las condiciones de salud, SMART y avisos de incidencias.
+
 ## v2.4.84
 
 - Corrige la lectura de mensajes Telegram desde tuberías heredadas tras cambiar de usuario: lee el descriptor estándar en lugar de reabrir /dev/stdin. Evita mensajes vacíos por permisos de la tubería. Añade una regresión Linux sin credenciales ni red reales.
