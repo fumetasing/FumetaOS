@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -88,6 +89,25 @@ esac
 printf '%s\\n' '{"ok":true}'
 ''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(sys.platform.startswith('linux') and os.geteuid() != 0, 'Requiere permisos de tuberías Linux sin root')
+    def test_telegram_reads_inherited_pipe_without_reopening_it(self):
+        config=self.folder/'test.conf'
+        config.write_text('TELEGRAM_TOKEN=test-token\nTELEGRAM_CHAT_ID=test-chat\n')
+        self.stub('curl', '''[[ "$*" == *"text=Test message"* ]] || exit 99
+printf '%s\n' '{"ok":true}'
+''')
+        script=self.folder/'notify.sh'
+        script.write_text((ROOT/'bin/telegram-notify').read_text().replace('/opt/fumetaos/config/fumetaos.conf',str(config)))
+        read_fd,write_fd=os.pipe()
+        try:
+            os.fchmod(read_fd,0)
+            os.write(write_fd,b'Test message\n');os.close(write_fd);write_fd=None
+            result=subprocess.run(['bash',str(script)],stdin=read_fd,capture_output=True,text=True,env=self.env,timeout=5)
+            self.assertEqual(result.returncode,0,result.stderr)
+        finally:
+            os.close(read_fd)
+            if write_fd is not None:os.close(write_fd)
 
     def test_telegram_accepts_valid_json_with_whitespace(self):
         result = self.telegram("printf '%s\\n' '{\"ok\": true}'\n")

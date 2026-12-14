@@ -1,5 +1,9 @@
 # FumetaOS Changelog
 
+## v2.4.84
+
+- Corrige la lectura de mensajes Telegram desde tuberías heredadas tras cambiar de usuario: lee el descriptor estándar en lugar de reabrir /dev/stdin. Evita mensajes vacíos por permisos de la tubería. Añade una regresión Linux sin credenciales ni red reales.
+
 ## v2.4.83
 
 - Reconoce una actualización Docker reintentada correctamente después de una cadena fallida, sin borrar el histórico original.
