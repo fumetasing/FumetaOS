@@ -31,3 +31,5 @@ Envía Telegram tras cada actualización correcta o error de intento, incluyendo
 El resultado está en `/var/lib/fumetaos/docker-update-status.json`. `fumetaos-docker-update --check` valida la política y los proyectos sin descargar, parar, actualizar o enviar mensajes. Requiere Python 3 con PyYAML, Docker Compose, tar con ACL/xattrs, curl y dig; la instalación comprueba estas dependencias. La primera actualización real debe revisarse con su resultado y aviso.
 
 Para una sustitución inmediata y limitada se puede repetir `--only CONTENEDOR`. Esta ejecución también hace respaldo, valida y envía los avisos de Telegram configurados. La instalación normal no ejecuta actualizaciones; un despliegue puede añadir explícitamente esa sustitución si el administrador la solicita.
+
+Un administrador puede autorizar un reintento puntual con `--only CONTENEDOR --retry-blocked`. Requiere exactamente una aplicación y conserva todas las validaciones y recuperación. Si cambia la configuración, el diagnóstico identifica los nombres de los campos, nunca sus valores. La cadena nocturna no usa esta opción.

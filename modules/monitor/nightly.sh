@@ -80,6 +80,21 @@ success)
 	echo "   Fin: $ended_at"
 	;;
 failed)
+	if [ "$failed" = 'Actualización de aplicaciones Docker' ] && python3 - "$end" <<'PY_DOCKER_RETRY'; then
+import json,sys
+from pathlib import Path
+p=Path('/var/lib/fumetaos/docker-update-status.json')
+try:
+ info=p.lstat()
+ if not p.is_file() or p.is_symlink() or info.st_uid!=0 or info.st_mode & 0o022 or info.st_mtime<=int(sys.argv[1]):raise ValueError()
+ apps=json.loads(p.read_text())['apps']
+ if not apps or any(r['result'] not in ('updated','current','stopped') or r.get('telegram_error') for r in apps.values()):raise ValueError()
+except (OSError,ValueError,TypeError,KeyError):raise SystemExit(1)
+PY_DOCKER_RETRY
+		echo '✅ Incidencia Docker corregida con una ejecución posterior'
+		echo "   La cadena original terminó con error el $ended_at; su histórico se conserva"
+		exit 0
+	fi
 	# Preserve the failed-chain history, but recognize a later successful retry.
 	if [ "$failed" = 'Copia local' ] && python3 - "$end" <<'PY_RECOVERY'; then
 import json,subprocess,sys

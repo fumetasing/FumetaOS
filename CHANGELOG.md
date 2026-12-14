@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.83
+
+- Reconoce una actualización Docker reintentada correctamente después de una cadena fallida, sin borrar el histórico original.
+- Registra los nombres de los campos exactos que cambian al recrear un contenedor, sin incluir sus valores ni variables privadas.
+- Permite un reintento explícito de una única aplicación bloqueada, sin omitir comprobaciones de configuración, salud, preferencias o firewall. Los reintentos automáticos de candidatas fallidas siguen bloqueados.
+
 ## v2.4.82
 
 - Corrige los permisos de directorios públicos creados por el sincronizador bajo umask restrictiva; conserva los permisos de las credenciales privadas.

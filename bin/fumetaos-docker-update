@@ -87,6 +87,26 @@ def signature(container):
             'mounts': sorted((m['Source'], m['Destination'], m['RW'], m['Type'], m.get('Propagation', '')) for m in container['Mounts'])}
 
 
+def signature_changes(before, after):
+    fields = ['host.' + key for key in sorted(set(before['host']) | set(after['host']))
+              if before['host'].get(key) != after['host'].get(key)]
+    fields += [key for key in ('user', 'mounts') if before[key] != after[key]]
+    return fields
+
+
+def validate_retry(only):
+    if not only or len(only) != 1:
+        raise ValueError('El reintento revisado requiere exactamente una aplicación con --only')
+
+
+def failed_candidate(name, candidate):
+    for path in (BACKUPS / name).glob('*/manifest.json'):
+        prior = json.loads(path.read_text())
+        if prior.get('candidate') == candidate and prior.get('result') in ('rollback', 'rollback_failed', 'pending'):
+            return True
+    return False
+
+
 def context(container):
     labels = container['Config']['Labels']
     project = labels['com.docker.compose.project']
@@ -287,7 +307,7 @@ def image_version(image):
     return str(value)[:180] if value else image['Id'][:19]
 
 
-def update(app, keep):
+def update(app, keep, retry_blocked=False):
     old = inspect(app['name'])
     if not old['State']['Running']:
         return {'result': 'stopped', 'detail': 'Se respeta su estado; no se inicia'}
@@ -316,10 +336,8 @@ def update(app, keep):
         return {'result': 'pending_security', 'detail': str(error)}
     graphics_probe(app, candidate['Id'], paths)
     # Evitar repetir cada noche la misma migración fallida y llenar el disco de respaldos.
-    for manifest in (BACKUPS / app['name']).glob('*/manifest.json'):
-        prior = json.loads(manifest.read_text())
-        if prior.get('candidate') == candidate['Id'] and prior.get('result') in ('rollback', 'rollback_failed', 'pending'):
-            return {'result': 'blocked', 'detail': 'La misma imagen requiere revisar el intento anterior'}
+    if not retry_blocked and failed_candidate(app['name'], candidate['Id']):
+        return {'result': 'blocked', 'detail': 'La misma imagen requiere revisar el intento anterior'}
     # Preparar copia consistente solo de datos de aplicación, nunca medios o discos de VM.
     total = sum(p.stat().st_size for base in paths for p in base.rglob('*') if p.is_file() and not p.is_symlink())
     BACKUPS.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -356,8 +374,10 @@ def update(app, keep):
         changed = True
         run(compose + ['up', '-d', '--no-deps', '--pull', 'never'], timeout=180, env=env)
         current = health(app, old)
-        if signature(current) != snapshot:
-            raise RuntimeError('Cambió un montaje, puerto, usuario o ajuste del contenedor')
+        differences = signature_changes(snapshot, signature(current))
+        if differences:
+            manifest['changed_fields'] = differences
+            raise RuntimeError('Cambió la configuración del contenedor: ' + ', '.join(differences))
         configured = json.loads(run(compose + ['config', '--format', 'json'], env=env))
         expected_env = next(iter(configured['services'].values())).get('environment', {})
         actual_env = dict(x.split('=', 1) for x in current['Config'].get('Env', []) if '=' in x)
@@ -402,7 +422,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='Solo validar política y proyectos, sin descargar ni actualizar')
     parser.add_argument('--only', action='append', metavar='CONTENEDOR', help='Limitar esta ejecución a una aplicación autorizada; repetible')
+    parser.add_argument('--retry-blocked', action='store_true', help='Reintento explícito de una sola aplicación; conserva todas las validaciones')
     args = parser.parse_args()
+    if args.retry_blocked:
+        try:
+            validate_retry(args.only)
+        except ValueError as error:
+            parser.error(str(error))
     if os.geteuid() != 0:
         parser.error('Requiere root')
     os.umask(0o077)
@@ -425,7 +451,7 @@ def main():
         delivery_failed = False
         for app in config['apps']:
             try:
-                results[app['name']] = update(app, config['keep_backups'])
+                results[app['name']] = update(app, config['keep_backups'], retry_blocked=args.retry_blocked)
             except Exception as error:
                 detail = str(error) if isinstance(error, RuntimeError) else type(error).__name__
                 results[app['name']] = {'result': 'failed', 'detail': detail}

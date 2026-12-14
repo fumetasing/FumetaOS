@@ -31,6 +31,26 @@ class AutoUpdateTests(unittest.TestCase):
         other = copy.deepcopy(c); other['HostConfig']['PortBindings']['80/tcp'] = []
         self.assertNotEqual(M['signature'](c), M['signature'](other))
 
+    def test_changed_fields_report_names_without_values(self):
+        before={'host':{'Memory':100,'NetworkMode':'private-name'},'user':'old-user','mounts':[]}
+        after={'host':{'Memory':200,'NetworkMode':'secret-network'},'user':'other-user','mounts':[]}
+        fields=M['signature_changes'](before,after)
+        self.assertEqual(fields,['host.Memory','host.NetworkMode','user'])
+        self.assertNotIn('secret-network',str(fields))
+
+    def test_reviewed_retry_requires_one_app(self):
+        for only in (None,[],['one','two']):
+            with self.assertRaises(ValueError):M['validate_retry'](only)
+        M['validate_retry'](['maquinas-virtuales'])
+
+    def test_failed_candidate_is_kept_blocked_by_default(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder=Path(name);prior=folder/'app'/'attempt';prior.mkdir(parents=True)
+            (prior/'manifest.json').write_text(json.dumps({'candidate':NEW,'result':'rollback'}))
+            with patch.dict(G,BACKUPS=folder):
+                self.assertTrue(M['failed_candidate']('app',NEW))
+                self.assertFalse(M['failed_candidate']('app',OLD))
+
     def test_filezilla_preferences_must_not_change(self):
         before = {'settings': {'sound': 'disabled', 'path': '/Archivos/Datos'}, 'sites': 'hash'}
         self.assertTrue(M['same_settings'](before, dict(before, extra='new default')))
