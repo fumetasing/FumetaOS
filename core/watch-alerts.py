@@ -56,7 +56,7 @@ def collect(base):
         results['SMART'] = (20, 'No se pudo confirmar SMART')
     # Catch pre-start failures (including Time Machine coordination) and SMART
     # failures without touching disks or reading credentials/log contents.
-    for unit in ('fumetaos-nightly.service', 'fumetaos-smart-test.service',
+    for unit in ('fumetaos-docker-firewall-ensure.service', 'fumetaos-nightly.service', 'fumetaos-smart-test.service',
                  'fumetaos-smart-short-test.service', 'fumetaos-watch.service',
                  'fumetaos-backup.service', 'fumetaos-timecapsule-mac-backup.service',
                  'fumetaos-recovery-backup.service', 'fumetaos-mac-backup.service',

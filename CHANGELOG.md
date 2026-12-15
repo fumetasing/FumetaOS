@@ -1,5 +1,10 @@
 # FumetaOS Changelog
 
+## v2.4.87
+
+- Comprueba cada 30 segundos el orden estricto de la protección Docker y lo restaura si Tailscale u otro cambio de red lo desplaza. Solo modifica reglas cuando la comprobación falla; conserva las de otros programas y no reinicia aplicaciones.
+- Vigila los fallos del servicio de reparación y mantiene el aviso de seguridad si no se recupera. No modifica SMART ni las copias.
+
 ## v2.4.86
 
 - El lector de protección Docker identifica qué comprobación falla, sin leer credenciales ni modificar reglas. Mantiene todas las verificaciones estrictas de IPv4 e IPv6.

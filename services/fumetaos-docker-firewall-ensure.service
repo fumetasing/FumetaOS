@@ -1,0 +1,8 @@
+[Unit]
+Description=Verificar y restaurar el orden de protección Docker
+After=docker.service fumetaos-docker-firewall.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/fumetaos/fumetaos-docker-firewall ensure
+TimeoutStartSec=90

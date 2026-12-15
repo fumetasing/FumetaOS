@@ -14,9 +14,9 @@ PEER_PORT="51413"
 	exit 20
 }
 case "${1:-apply}" in
-apply | remove) ;;
+apply | remove | ensure) ;;
 *)
-	echo "Uso: $0 [apply|remove]" >&2
+	echo "Uso: $0 [apply|remove|ensure]" >&2
 	exit 20
 	;;
 esac
@@ -24,6 +24,13 @@ esac
 	echo "Demasiados argumentos." >&2
 	exit 20
 }
+
+# A healthy firewall needs no writes. Repairs use the same serialized apply path.
+if [[ "${1:-apply}" == ensure ]]; then
+ systemctl is-active --quiet docker.service || exit 0
+ systemctl is-active --quiet fumetaos-docker-firewall.service || exit 0
+ if /usr/local/libexec/fumetaos/fumetaos-docker-firewall-status; then exit 0; fi
+fi
 
 LOCK_DIRECTORY=/run/fumetaos-docker-firewall
 [ ! -L "$LOCK_DIRECTORY" ] || {
@@ -129,5 +136,9 @@ eliminar() {
 
 case "${1:-apply}" in
 apply) aplicar ;;
+ensure)
+ aplicar
+ /usr/local/libexec/fumetaos/fumetaos-docker-firewall-status
+ ;;
 remove) eliminar ;;
 esac

@@ -272,6 +272,7 @@ instalar() {
 	if systemctl cat fumetaos-docker-firewall.service >/dev/null 2>&1; then
 		echo "🔒 Activando protección Docker"
 		systemctl enable --now fumetaos-docker-firewall.service
+	systemctl enable --now fumetaos-docker-firewall-ensure.timer || exit 20
 		systemctl reload fumetaos-docker-firewall.service
 	fi
 
