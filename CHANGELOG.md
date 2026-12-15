@@ -1,5 +1,9 @@
 # FumetaOS Changelog
 
+## v2.4.86
+
+- El lector de protección Docker identifica qué comprobación falla, sin leer credenciales ni modificar reglas. Mantiene todas las verificaciones estrictas de IPv4 e IPv6.
+
 ## v2.4.85
 
 - La confirmación diaria de las 07:05 muestra exactamente «🟢 Todo Ok!». Conserva todas las condiciones de salud, SMART y avisos de incidencias.

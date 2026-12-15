@@ -3,8 +3,9 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C
 [[ "$#" -eq 0 ]] || exit 20
-systemctl is-enabled --quiet fumetaos-docker-firewall.service
-systemctl is-active --quiet fumetaos-docker-firewall.service
+fail() { echo "Protección Docker: $*" >&2; exit 20; }
+systemctl is-enabled --quiet fumetaos-docker-firewall.service || fail "servicio no habilitado"
+systemctl is-active --quiet fumetaos-docker-firewall.service || fail "servicio no activo"
 interface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="dev") {print $(i+1);exit}}')
 [[ "$interface" =~ ^[a-zA-Z0-9_.:-]+$ ]] || exit 20
 for tool in iptables ip6tables; do
@@ -18,10 +19,13 @@ for tool in iptables ip6tables; do
 	expected+=$'\n'"-A FUMETAOS-DOCKER -i $interface -p udp -m udp --dport 51413 -j RETURN"
 	expected+=$'\n'"-A FUMETAOS-DOCKER -i $interface -j DROP"
 	expected+=$'\n'"-A FUMETAOS-DOCKER -j RETURN"
-	[[ "$actual" == "$expected" ]] || exit 20
+	[[ "$actual" == "$expected" ]] || fail "$tool: reglas propias distintas"
 	jumps=$("$tool" -w 10 -S DOCKER-USER | sed '/^-N /d')
-	[[ "${jumps%%$'\n'*}" == '-A DOCKER-USER -j FUMETAOS-DOCKER' ]] || exit 20
-	[[ $(grep -Fxc -- '-A DOCKER-USER -j FUMETAOS-DOCKER' <<<"$jumps") == 1 ]] || exit 20
+	[[ "${jumps%%$'\n'*}" == '-A DOCKER-USER -j FUMETAOS-DOCKER' ]] || fail "$tool: salto propio no es el primero en DOCKER-USER"
+	[[ $(grep -Fxc -- '-A DOCKER-USER -j FUMETAOS-DOCKER' <<<"$jumps") == 1 ]] || fail "$tool: salto propio duplicado"
 	forward=$("$tool" -w 10 -S FORWARD | sed '/^-P /d')
-	[[ "${forward%%$'\n'*}" == '-A FORWARD -j DOCKER-USER' ]] || exit 20
+	[[ "${forward%%$'\n'*}" == '-A FORWARD -j DOCKER-USER' ]] || {
+		printf "Protección Docker: %s: primer salto FORWARD inesperado: %s\n" "$tool" "${forward%%$'\n'*}" >&2
+		exit 20
+	}
 done
