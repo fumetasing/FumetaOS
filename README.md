@@ -147,3 +147,8 @@ utiliza la cadena de las 00:30, la rama `main` y SMB 3.1.1 para Time Capsule.
 
 MIT, según la declaración del proyecto. Conservar los avisos de licencia de las
 dependencias y de cualquier componente reconstruido por separado.
+
+
+La versión 2.4.89 parte de 2.4.74 con correcciones seleccionadas de permisos, firewall IPv6, histórico, arranque de protección Docker, consulta de VM y SMART corto del WD USB los lunes. Las aplicaciones Docker siguen actualizándose manualmente y los informes completos mantienen las 07:15 y 21:45.
+
+La pausa opcional de Time Machine utiliza el coordinador del Mac (pause/resume) y la configuración privada del servidor. Intenta despertar el Mac cada cinco segundos durante una hora y no inicia las copias si no puede confirmar la pausa. El final del servicio solicita la reanudación; si el Mac resulta inaccesible en ese momento, debe comprobarse manualmente que Time Machine vuelve a estar automático. Esta selección no instala un watchdog adicional en el Mac.

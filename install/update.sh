@@ -114,6 +114,12 @@ configurar_needrestart() {
 	echo "✅ needrestart conserva la cadena nocturna y la actualización en curso"
 }
 
+configurar_arranque_proteccion_docker() {
+	install -D -o root -g root -m 644 \
+		"$PACKAGE/config/systemd/docker.service.d/90-fumetaos-firewall.conf" \
+		/etc/systemd/system/docker.service.d/90-fumetaos-firewall.conf
+}
+
 configurar_journald() {
 	local JOURNALD_SOURCE="$PACKAGE/config/systemd/journald.conf.d/90-fumetaos.conf"
 	local JOURNALD_DEST="/etc/systemd/journald.conf.d/90-fumetaos.conf"
@@ -163,6 +169,28 @@ actualizar() {
 	sustituir_directorios
 	configurar_journald
 	configurar_needrestart
+	configurar_arranque_proteccion_docker
+
+	# Copias independientes: /opt/fumetaos/bin puede enlazar a un proyecto editable.
+	for TRUST_PATH in /usr/local /usr/local/libexec /usr/local/libexec/fumetaos; do
+		[[ ! -L "$TRUST_PATH" ]] || return 20
+		if [[ -e "$TRUST_PATH" ]]; then
+			[[ -d "$TRUST_PATH" && "$(stat -c %u "$TRUST_PATH")" == 0 ]] || return 20
+			[[ $(stat -c %a "$TRUST_PATH") =~ ^[0-7][0145][0145]$ ]] || return 20
+		fi
+	done
+	install -d -o root -g root -m 755 /usr/local/libexec/fumetaos
+	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall fumetaos-nightly-time-machine; do
+		[[ ! -L "/usr/local/libexec/fumetaos/$HELPER" ]] || return 20
+		install -o root -g root -m 755 "$PACKAGE/bin/$HELPER" "/usr/local/libexec/fumetaos/$HELPER"
+	done
+
+	# La coordinación es opcional: solo se activa con configuración privada válida.
+	if [ -e /etc/fumetaos/nightly-time-machine.json ] || [ -L /etc/fumetaos/nightly-time-machine.json ]; then
+		/usr/local/libexec/fumetaos/fumetaos-nightly-time-machine --check || return 20
+		install -o root -g root -m 755 "$PACKAGE/bin/fumetaos-nightly-time-machine" /usr/local/libexec/fumetaos-nightly-time-machine
+		install -D -o root -g root -m 644 "$PACKAGE/config/systemd/fumetaos-nightly.service.d/90-time-machine.conf" /etc/systemd/system/fumetaos-nightly.service.d/90-time-machine.conf
+	fi
 
 	if [ -d "$PACKAGE/sudoers" ]; then
 		echo "🔐 Instalando permisos limitados"
@@ -199,6 +227,7 @@ actualizar() {
 	if systemctl cat fumetaos-docker-firewall.service >/dev/null 2>&1; then
 		echo "🔒 Activando protección Docker"
 		systemctl enable --now fumetaos-docker-firewall.service
+		systemctl reload fumetaos-docker-firewall.service
 	fi
 
 	echo

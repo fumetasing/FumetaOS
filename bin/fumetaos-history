@@ -8,7 +8,10 @@
 DATA_DIR="/opt/fumetaos/data"
 LOG_FILE="$DATA_DIR/history.log"
 
-registrar() {
+registrar() (
+	mkdir -p "$DATA_DIR" || exit 20
+	exec 9>"$DATA_DIR/.history.lock"
+	flock -x 9 || exit 20
 
 	DATE=$(date +"%Y-%m-%d %H:%M:%S")
 
@@ -31,7 +34,7 @@ registrar() {
 	echo "✅ Registro guardado"
 	echo
 
-}
+)
 
 mostrar_resumen() {
 
@@ -101,42 +104,34 @@ mostrar_resumen() {
 
 }
 
-limpiar() {
-
-	DIAS=90
-
-	echo
-	echo "🧹 FumetaOS History Clean"
-	echo
-
-	if [ ! -f "$LOG_FILE" ]; then
-
+limpiar() (
+	set -euo pipefail
+	local dias=90 fecha antes despues temporal
+	mkdir -p "$DATA_DIR"
+	exec 9>"$DATA_DIR/.history.lock"
+	flock -x 9
+	if [[ ! -e "$LOG_FILE" ]]; then
 		echo "No hay histórico"
 		exit 0
-
 	fi
-
-	ANTES=$(wc -l <"$LOG_FILE")
-
-	FECHA=$(date -d "-$DIAS days" +"%Y-%m-%d")
-
-	grep "^$FECHA\|^[0-9]" "$LOG_FILE" >/tmp/fumetaos-history-clean
-
-	mv /tmp/fumetaos-history-clean "$LOG_FILE"
-
-	DESPUES=$(wc -l <"$LOG_FILE")
-
-	BORRADOS=$((ANTES - DESPUES))
-
-	echo "📅 Conservando últimos $DIAS días"
-	echo
-
-	echo "🗑️ Registros eliminados: $BORRADOS"
-
+	[[ -f "$LOG_FILE" && ! -L "$LOG_FILE" ]] || exit 20
+	fecha=$(date -d "-$dias days" +"%Y-%m-%d")
+	antes=$(wc -l <"$LOG_FILE")
+	temporal=$(mktemp "$DATA_DIR/.history-clean.XXXXXXXX")
+	trap 'rm -f -- "$temporal"' EXIT
+	# Conservar entradas desconocidas; borrar solo fechas reconocibles anteriores al corte.
+	awk -v corte="$fecha" '$1 !~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/ || $1 >= corte' \
+		"$LOG_FILE" >"$temporal"
+	chmod --reference="$LOG_FILE" "$temporal"
+	if [[ "$EUID" -eq 0 ]]; then
+		chown --reference="$LOG_FILE" "$temporal"
+	fi
+	despues=$(wc -l <"$temporal")
+	mv -f -- "$temporal" "$LOG_FILE"
+	echo "📅 Conservando últimos $dias días"
+	echo "🗑️ Registros eliminados: $((antes - despues))"
 	echo "✅ Limpieza completada"
-	echo
-
-}
+)
 
 case "$1" in
 

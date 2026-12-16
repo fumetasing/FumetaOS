@@ -6,8 +6,9 @@ PartOf=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/fumetaos/bin/fumetaos-docker-firewall apply
-ExecStop=/opt/fumetaos/bin/fumetaos-docker-firewall remove
+ExecStart=/usr/local/libexec/fumetaos/fumetaos-docker-firewall apply
+ExecReload=/usr/local/libexec/fumetaos/fumetaos-docker-firewall apply
+ExecStop=/usr/local/libexec/fumetaos/fumetaos-docker-firewall remove
 RemainAfterExit=yes
 
 [Install]

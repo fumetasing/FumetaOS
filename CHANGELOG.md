@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## v2.4.89
+
+- Sobre la base exacta 2.4.74, aplica únicamente los puntos autorizados: lectores/aplicador protegidos, firewall Docker IPv6 y comprobación estricta, retención segura del histórico, arranque de protección con Docker y consulta del agente de VM solo cuando está conectado.
+- Restaura la pausa/reanudación coordinada de Time Machine y Wake-on-LAN cada cinco segundos durante una hora. No instala el watchdog adicional del Mac.
+- Añade la prueba SMART corta del WD USB tras las largas internas del lunes, conservando el bloqueo único. No cambia la verificación cifrada pendiente, los informes diarios ni las actualizaciones manuales de aplicaciones.
+
+- Validación en producción: cadena diaria completa, SMART corto de los tres discos y pausa/reanudación de Time Machine terminados correctamente. Las tareas semanales largas conservan su programación.
+
 ## v2.4.74
 
 - Evita que needrestart reinicie fumetaos-nightly.service y fumetaos-system-upgrade.service durante una actualización de Ubuntu, lo que podía interrumpir y relanzar la cadena y terminar por tiempo de espera.

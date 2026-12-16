@@ -2,7 +2,7 @@
 
 ERROR=0
 UFW_BIN="/usr/sbin/ufw"
-DOCKER_STATUS="/opt/fumetaos/bin/fumetaos-docker-firewall-status"
+DOCKER_STATUS="/usr/local/libexec/fumetaos/fumetaos-docker-firewall-status"
 
 elevar_error() {
 	if [ "$1" -gt "$ERROR" ]; then

@@ -46,13 +46,13 @@ firewall_active() {
 }
 
 casaos_journal_access() {
-	[ -x /opt/fumetaos/bin/fumetaos-casaos-journal ] &&
-		sudo -n /opt/fumetaos/bin/fumetaos-casaos-journal >/dev/null 2>&1
+	[ -x /usr/local/libexec/fumetaos/fumetaos-casaos-journal ] &&
+		sudo -n /usr/local/libexec/fumetaos/fumetaos-casaos-journal >/dev/null 2>&1
 }
 
 docker_firewall_active() {
-	[ -x /opt/fumetaos/bin/fumetaos-docker-firewall-status ] &&
-		sudo -n /opt/fumetaos/bin/fumetaos-docker-firewall-status >/dev/null 2>&1
+	[ -x /usr/local/libexec/fumetaos/fumetaos-docker-firewall-status ] &&
+		sudo -n /usr/local/libexec/fumetaos/fumetaos-docker-firewall-status >/dev/null 2>&1
 }
 
 transmission_ports_healthy() {
