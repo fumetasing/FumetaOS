@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.90
+
+- Conserva las comprobaciones completas de los informes de las 07:15 y 21:45, incluido SMART. Envía «🟢 Todo OK» solo si el informe, la cadena nocturna y la consulta de unidades fallidas se completan correctamente, sin avisos ni actualizaciones pendientes.
+- Un resultado SMART con indicadores de error no se considera correcto aunque incluya la palabra PASSED.
+- Cualquier aviso, error o comprobación incompleta envía el informe completo; los informes largos se dividen sin truncarlos. No añade monitores, horarios ni actualizaciones automáticas.
+
 ## v2.4.89
 
 - Sobre la base exacta 2.4.74, aplica únicamente los puntos autorizados: lectores/aplicador protegidos, firewall Docker IPv6 y comprobación estricta, retención segura del histórico, arranque de protección con Docker y consulta del agente de VM solo cuando está conectado.

@@ -1,12 +1,3 @@
 #!/bin/bash
-
-###########################################################
-# FumetaOS
-# Informe diario
-###########################################################
-
-set -o pipefail
-
-/opt/fumetaos/bin/fumetaos-health |
-	/opt/fumetaos/bin/fumetaos-report-format |
-	/opt/fumetaos/bin/telegram-notify
+# The scheduled service keeps the existing full checks, including SMART.
+exec /usr/bin/python3 "$(dirname "$0")/../core/daily-report.py"

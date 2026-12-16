@@ -167,6 +167,7 @@ if [ "$TELEGRAM" -eq 1 ]; then
 	echo
 	echo "🖥️ Sistema"
 	/opt/fumetaos/modules/monitor/system.sh
+	registrar_resultado "$?"
 
 else
 	echo
@@ -175,6 +176,7 @@ else
 	echo
 	echo "🖥️ Sistema"
 	/opt/fumetaos/modules/monitor/system.sh
+	registrar_resultado "$?"
 fi
 
 ejecutar_seccion \

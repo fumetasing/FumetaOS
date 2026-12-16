@@ -89,7 +89,14 @@ comprobar_disco() {
 	fi
 
 	case "$output" in
-	*PASSED*) mostrar_correcto "$name" ;;
+	*PASSED*)
+		if [ "$estado" -eq 0 ]; then
+			mostrar_correcto "$name"
+		else
+			echo "⚠️ $name (SMART devolvió código $estado; requiere revisión)"
+			elevar_error 10
+		fi
+		;;
 	*FAILED*) mostrar_fallo "$name" ;;
 	*) mostrar_no_disponible "$name" ;;
 	esac
