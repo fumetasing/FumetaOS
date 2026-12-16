@@ -1,5 +1,7 @@
 # Actualizaciones automáticas de aplicaciones Docker
 
+Desde v2.4.88, esta función queda retirada de la cadena nocturna. La instalación actual utiliza actualizaciones manuales; la política anterior se archiva fuera de /etc/fumetaos. Los detalles siguientes describen el mecanismo anterior y sus respaldos conservados.
+
 Función opcional activada por `/etc/fumetaos/docker-auto-update.json`, root:root 0600. Se ejecuta dentro de la cadena nocturna, después de las copias y de Ubuntu y antes de limpiar Docker. Si algún paso previo falló, se omite. No añade un timer ni actualiza CasaOS, Docker Engine o los sistemas invitados de las VM.
 
 La política autoriza las cinco aplicaciones existentes. Las imágenes se descargan desde sus repositorios oficiales: LinuxServer para Jellyfin, FileZilla y Transmission; AdGuard para AdGuard Home; Alpine 3.24 para la tarjeta de máquinas virtuales. No se construyen imágenes propias ni se agregan parches. Las aplicaciones futuras necesitan una entrada explícita; no se actualizan automáticamente contenedores desconocidos.

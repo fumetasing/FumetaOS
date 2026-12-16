@@ -16,7 +16,6 @@ BASE_UNITS=(
     fumetaos-recovery-backup.service
     fumetaos-mac-backup.service
     fumetaos-system-upgrade.service
-    fumetaos-docker-update.service
     fumetaos-docker-clean.service
 )
 
@@ -158,6 +157,9 @@ result="$(run_case verify_missing 3 2026-11 4)"
 assert_status verify_missing 0 "$result"
 assert_units verify_missing "${BASE_UNITS[@]}" fumetaos-recovery-verify.service fumetaos-smart-short-test.service
 result="$(run_case docker_update_failure 2 2026-11 3 fumetaos-docker-update.service)"
-assert_status docker_update_failure 20 "$result"
-assert_field docker_update_failure failed 'Actualización de aplicaciones Docker'
+assert_status docker_update_failure 0 "$result"
+assert_field docker_update_failure result success
+if grep -q '^fumetaos-docker-update.service$' "$TEST_DIR/docker_update_failure/units"; then
+    fail 'Se ejecutó una actualización Docker automática pese a estar retirada'
+fi
 echo '✅ Dieciocho escenarios simulados correctos; ninguna tarea real iniciada.'

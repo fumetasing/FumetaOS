@@ -3,6 +3,9 @@ python3 -B - <<'PY'
 import json
 from pathlib import Path
 import sys
+if not Path('/etc/fumetaos/docker-auto-update.json').exists():
+    print('ℹ️ Aplicaciones Docker: actualizaciones manuales')
+    sys.exit(0)
 p=Path('/var/lib/fumetaos/docker-update-status.json')
 if not p.exists():
     sys.exit(0)

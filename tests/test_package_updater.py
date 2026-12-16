@@ -34,7 +34,7 @@ class PackageUpdaterTests(unittest.TestCase):
         (self.package / "config/fumetaos.conf").write_text("# configuración de prueba\n")
         (self.package / "services").mkdir()
         (self.package / "apps").mkdir()
-        timers = ("watch", "heartbeat", "history", "history-clean", "nightly", "timecapsule-watch")
+        timers = ("watch", "report", "history", "history-clean", "nightly", "timecapsule-watch")
         for timer in timers:
             for kind in ("service", "timer"):
                 (self.package / "services" / f"fumetaos-{timer}.{kind}").write_text("[Unit]\n")

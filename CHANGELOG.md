@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.88
+
+- Retira las actualizaciones automáticas de aplicaciones Docker de la cadena nocturna, incluso si queda una política antigua. Las actualizaciones vuelven a ser manuales.
+- Recupera los informes completos de las 07:15 y 21:45 y la vigilancia original. Desactiva el heartbeat y el monitor adicional; conserva las copias, SMART, ajustes de aplicaciones y protección Docker.
+- Archiva la política anterior sin borrar respaldos ni histórico. El informe distingue el fallo histórico de un paso ya retirado del estado de las aplicaciones actuales.
+
 ## v2.4.87
 
 - Comprueba cada 30 segundos el orden estricto de la protección Docker y lo restaura si Tailscale u otro cambio de red lo desplaza. Solo modifica reglas cuando la comprobación falla; conserva las de otros programas y no reinicia aplicaciones.

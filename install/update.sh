@@ -14,7 +14,7 @@ UPDATE_KEEP=3
 
 FUMETAOS_TIMERS="
 fumetaos-watch.timer
-fumetaos-heartbeat.timer
+fumetaos-report.timer
 fumetaos-history.timer
 fumetaos-history-clean.timer
 fumetaos-nightly.timer
@@ -267,12 +267,18 @@ actualizar() {
 	rm -f /etc/systemd/system/fumetaos-docker-clean.timer
 	systemctl daemon-reload
 
-	# Informes disponibles a demanda; sin envíos periódicos.
-	mkdir -p /etc/fumetaos
-	touch /etc/fumetaos/alerts-only
-	chown root:root /etc/fumetaos/alerts-only
-	chmod 644 /etc/fumetaos/alerts-only
-	systemctl disable --now fumetaos-report.timer 2>/dev/null || true
+	# Informes completos; las aplicaciones Docker se actualizan manualmente.
+	systemctl disable --now fumetaos-heartbeat.timer 2>/dev/null || true
+	if [ -e /etc/fumetaos/docker-auto-update.json ] || [ -e /etc/fumetaos/alerts-only ]; then
+		local archivo archivo_destino
+		archivo_destino="/var/backups/fumetaos/manual-$(date +%Y%m%d-%H%M%S)-$$"
+		install -d -m 700 "$archivo_destino" || exit 20
+		for archivo in docker-auto-update.json alerts-only; do
+			if [ -e "/etc/fumetaos/$archivo" ]; then
+				mv -- "/etc/fumetaos/$archivo" "$archivo_destino/$archivo" || exit 20
+			fi
+		done
+	fi
 
 	for TIMER in $FUMETAOS_TIMERS; do
 		systemctl enable "$TIMER"

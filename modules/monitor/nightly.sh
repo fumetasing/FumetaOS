@@ -51,6 +51,11 @@ started_at=$(format_time "$start")
 
 case "$result" in
 success | failed)
+	if [ "$failed" = 'Actualización de aplicaciones Docker' ] && [ ! -e /etc/fumetaos/docker-auto-update.json ] && [ $((now - start)) -le $((36 * 3600)) ]; then
+		echo 'ℹ️ Última cadena: falló la actualización automática Docker, ya retirada'
+		echo "   Fin: $ended_at; el fallo original se conserva en el histórico"
+		exit 0
+	fi
 	if [ "$end" -lt "$start" ] || [ "$end" -gt $((now + 300)) ]; then
 		echo '🔴 Cadena nocturna: hora de fin no válida'
 		exit 20

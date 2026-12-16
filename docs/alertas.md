@@ -1,5 +1,7 @@
 # Avisos por incidencias
 
+Desde v2.4.88 se recuperan los informes completos de las 07:15 y 21:45 Europe/Madrid. Se desactiva el heartbeat de las 07:05, se retira watch-alerts.py del Watch periódico y se archiva el marcador alerts-only. La vigilancia original de servicios, recursos y Time Capsule se mantiene. El resto de este documento describe el modo anterior, desactivado.
+
 La instalación actual usa `/etc/fumetaos/alerts-only` (root:root, 0644). Silencia éxitos Docker, eventos informativos y recuperaciones; mantiene errores y avisos que requieren atención. El resultado de cada actualización sigue registrado localmente.
 
 `fumetaos-report.timer` queda desactivado; instalador y actualizador no lo reactivan. `fumetaos-report` sigue disponible a demanda. No se modifican las copias ni su horario.
