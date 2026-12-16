@@ -14,9 +14,9 @@ UPDATE_KEEP=3
 
 FUMETAOS_TIMERS="
 fumetaos-watch.timer
-fumetaos-report.timer
 fumetaos-history.timer
 fumetaos-history-clean.timer
+fumetaos-report.timer
 fumetaos-nightly.timer
 fumetaos-timecapsule-watch.timer
 "
@@ -114,12 +114,6 @@ configurar_needrestart() {
 	echo "✅ needrestart conserva la cadena nocturna y la actualización en curso"
 }
 
-configurar_arranque_proteccion_docker() {
-	install -D -o root -g root -m 644 \
-		"$PACKAGE/config/systemd/docker.service.d/90-fumetaos-firewall.conf" \
-		/etc/systemd/system/docker.service.d/90-fumetaos-firewall.conf
-}
-
 configurar_journald() {
 	local JOURNALD_SOURCE="$PACKAGE/config/systemd/journald.conf.d/90-fumetaos.conf"
 	local JOURNALD_DEST="/etc/systemd/journald.conf.d/90-fumetaos.conf"
@@ -169,28 +163,6 @@ actualizar() {
 	sustituir_directorios
 	configurar_journald
 	configurar_needrestart
-	configurar_arranque_proteccion_docker
-
-	# Copias independientes: /opt/fumetaos/bin puede enlazar a un proyecto editable.
-	for TRUST_PATH in /usr/local /usr/local/libexec /usr/local/libexec/fumetaos; do
-		[[ ! -L "$TRUST_PATH" ]] || return 20
-		if [[ -e "$TRUST_PATH" ]]; then
-			[[ -d "$TRUST_PATH" && "$(stat -c %u "$TRUST_PATH")" == 0 ]] || return 20
-			[[ $(stat -c %a "$TRUST_PATH") =~ ^[0-7][0145][0145]$ ]] || return 20
-		fi
-	done
-	install -d -o root -g root -m 755 /usr/local/libexec/fumetaos
-	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall fumetaos-nightly-time-machine fumetaos-docker-update; do
-		[[ ! -L "/usr/local/libexec/fumetaos/$HELPER" ]] || return 20
-		install -o root -g root -m 755 "$PACKAGE/bin/$HELPER" "/usr/local/libexec/fumetaos/$HELPER"
-	done
-
-	# La coordinación es opcional: solo se activa con configuración privada válida.
-	if [ -e /etc/fumetaos/nightly-time-machine.json ] || [ -L /etc/fumetaos/nightly-time-machine.json ]; then
-		/usr/local/libexec/fumetaos/fumetaos-nightly-time-machine --check || return 20
-		install -o root -g root -m 755 "$PACKAGE/bin/fumetaos-nightly-time-machine" /usr/local/libexec/fumetaos-nightly-time-machine
-		install -D -o root -g root -m 644 "$PACKAGE/config/systemd/fumetaos-nightly.service.d/90-time-machine.conf" /etc/systemd/system/fumetaos-nightly.service.d/90-time-machine.conf
-	fi
 
 	if [ -d "$PACKAGE/sudoers" ]; then
 		echo "🔐 Instalando permisos limitados"
@@ -227,8 +199,6 @@ actualizar() {
 	if systemctl cat fumetaos-docker-firewall.service >/dev/null 2>&1; then
 		echo "🔒 Activando protección Docker"
 		systemctl enable --now fumetaos-docker-firewall.service
-	systemctl enable --now fumetaos-docker-firewall-ensure.timer || exit 20
-		systemctl reload fumetaos-docker-firewall.service
 	fi
 
 	echo
@@ -266,19 +236,6 @@ actualizar() {
 	systemctl disable --now fumetaos-docker-clean.timer 2>/dev/null || true
 	rm -f /etc/systemd/system/fumetaos-docker-clean.timer
 	systemctl daemon-reload
-
-	# Informes completos; las aplicaciones Docker se actualizan manualmente.
-	systemctl disable --now fumetaos-heartbeat.timer 2>/dev/null || true
-	if [ -e /etc/fumetaos/docker-auto-update.json ] || [ -e /etc/fumetaos/alerts-only ]; then
-		local archivo archivo_destino
-		archivo_destino="/var/backups/fumetaos/manual-$(date +%Y%m%d-%H%M%S)-$$"
-		install -d -m 700 "$archivo_destino" || exit 20
-		for archivo in docker-auto-update.json alerts-only; do
-			if [ -e "/etc/fumetaos/$archivo" ]; then
-				mv -- "/etc/fumetaos/$archivo" "$archivo_destino/$archivo" || exit 20
-			fi
-		done
-	fi
 
 	for TIMER in $FUMETAOS_TIMERS; do
 		systemctl enable "$TIMER"

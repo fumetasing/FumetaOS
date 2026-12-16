@@ -29,8 +29,7 @@ fi
 # Mensaje
 ###########################################################
 
-# Leer el descriptor heredado: reabrir /dev/stdin puede fallar tras runuser.
-MESSAGE="$(cat)"
+MESSAGE="$(</dev/stdin)"
 
 if [ -z "$MESSAGE" ]; then
 	echo "Mensaje vacío"

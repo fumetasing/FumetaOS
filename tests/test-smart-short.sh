@@ -13,7 +13,7 @@ run_case() (
     SSD_DEVICE=ssd
     WD_USB_DEVICE=
     case "$scenario" in
-        wd_success|wd_bad_log|wd_only_success|wd_only_bad_log) WD_USB_DEVICE=wd ;;
+        wd_success|wd_bad_log) WD_USB_DEVICE=wd ;;
     esac
     TEST_LOG="$TEST_DIR/$scenario.log"
     TEST_STARTED="$TEST_DIR/$scenario.started"
@@ -45,7 +45,7 @@ run_case() (
         -l)
             if [ "$scenario" = wrong_test ]; then
                 echo '# 1 Extended offline Completed without error 00% 1000 -'
-            elif [ "$scenario" = bad_log ] || { { [ "$scenario" = wd_bad_log ] || [ "$scenario" = wd_only_bad_log ]; } && [ "${@: -1}" = wd ]; }; then
+            elif [ "$scenario" = bad_log ] || { [ "$scenario" = wd_bad_log ] && [ "${@: -1}" = wd ]; }; then
                 echo '# 1 Short offline Completed: read failure 00% 1000 123'
             else
                 echo '# 1 Short offline Completed without error 00% 1000 -'
@@ -56,11 +56,7 @@ run_case() (
         *) return 1;;
         esac
     }
-    if [[ "$scenario" = wd_only* ]]; then
-        smart_short_devices "$WD_USB_DEVICE" >"$TEST_DIR/$scenario.output" 2>&1 || result=$?
-    else
-        smart_short_run >"$TEST_DIR/$scenario.output" 2>&1 || result=$?
-    fi
+    smart_short_run >"$TEST_DIR/$scenario.output" 2>&1 || result=$?
     [ "$result" -eq "$expected" ] || {
         cat "$TEST_DIR/$scenario.output"; echo "Falló $scenario: $result"; exit 1;
     }
@@ -73,11 +69,6 @@ run_case() (
         grep -Fxq -- '-d sat -l selftest wd' "$TEST_LOG"
         grep -q 'WD USB: pruebas' "$TEST_DIR/$scenario.output"
     fi
-    if [ "$scenario" = wd_only_success ]; then
-        grep -Fxq -- '-d sat -t short wd' "$TEST_LOG"
-        ! grep -Eq ' (ssd|hdd)$' "$TEST_LOG"
-        grep -q 'USB WD: prueba corta terminada' "$TEST_DIR/$scenario.output"
-    fi
     if [ "$scenario" = success ]; then
         [ "$(grep -c '^-t short ' "$TEST_LOG")" -eq 2 ] || exit 1
     fi
@@ -86,9 +77,7 @@ run_case() (
 run_case success 0
 run_case wd_success 0
 run_case wd_bad_log 20
-run_case wd_only_success 0
-run_case wd_only_bad_log 20
 for scenario in busy unreadable start_failure timeout failed_result wrong_test bad_log bad_health; do
     run_case "$scenario" 20
 done
-echo '✅ SMART corto: trece escenarios simulados; sin pruebas ni esperas reales.'
+echo '✅ SMART corto: once escenarios simulados; sin pruebas ni esperas reales.'

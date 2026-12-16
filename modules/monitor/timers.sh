@@ -12,7 +12,6 @@ ERROR=0
 echo
 
 declare -A descripciones=(
-	["fumetaos-heartbeat.timer"]="Confirmación diaria de funcionamiento"
 	["fumetaos-watch.timer"]="Vigilancia del sistema"
 	["fumetaos-report.timer"]="Informes de estado"
 	["fumetaos-history.timer"]="Registro del historial"

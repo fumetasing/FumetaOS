@@ -164,8 +164,7 @@ backup)
 
 history)
 
-	shift
-	exec "$BIN_DIR/fumetaos-history" "$@"
+	exec "$BIN_DIR/fumetaos-history"
 	;;
 
 update)

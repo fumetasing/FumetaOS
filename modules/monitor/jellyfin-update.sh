@@ -3,8 +3,6 @@
 
 set -o pipefail
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../core/image-security-base.sh"
-
 CONTENEDOR="jellyfin"
 REPOSITORIO="linuxserver/jellyfin"
 ETIQUETA="latest"
@@ -14,10 +12,9 @@ if ! referencia_local="$(docker inspect --format '{{.Config.Image}}' "$CONTENEDO
 	exit 10
 fi
 
-referencia_base=$(fumetaos_image_security_base "$referencia_local" "$REPOSITORIO")
-case "$referencia_base" in
+case "$referencia_local" in
 *@sha256:*)
-	digest_local="${referencia_base##*@}"
+	digest_local="${referencia_local##*@}"
 	;;
 *)
 	digest_local="$(
@@ -38,9 +35,6 @@ version_local="$(
 		"$referencia_local" 2>/dev/null || true
 )"
 version_local="${version_local:-versión instalada}"
-if [ "$referencia_base" != "$referencia_local" ]; then
-	version_local="$version_local; bibliotecas corregidas localmente"
-fi
 
 token="$(
 	curl --silent --show-error --fail \

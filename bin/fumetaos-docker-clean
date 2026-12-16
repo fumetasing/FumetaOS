@@ -35,16 +35,6 @@ mapfile -t IMAGENES_USADAS < <(
 		sort -u
 )
 
-PROTECTED_FILE=/var/lib/fumetaos/docker-update-protected-images
-if [ -e "$PROTECTED_FILE" ] || [ -L "$PROTECTED_FILE" ]; then
-	[ ! -L "$PROTECTED_FILE" ] && [ "$(stat -c %u "$PROTECTED_FILE")" = 0 ] || exit 20
-	[[ $(stat -c %a "$PROTECTED_FILE") =~ ^[0-7][0145][0145]$ ]] || exit 20
-	while IFS= read -r PROTECTED_IMAGE; do
-		[[ "$PROTECTED_IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 20
-		IMAGENES_USADAS+=("$PROTECTED_IMAGE")
-	done <"$PROTECTED_FILE"
-fi
-
 mapfile -t IMAGENES_EXISTENTES < <(
 	docker image ls \
 		--quiet \

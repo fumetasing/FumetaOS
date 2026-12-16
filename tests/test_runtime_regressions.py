@@ -1,5 +1,4 @@
 import os
-import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -90,25 +89,6 @@ printf '%s\\n' '{"ok":true}'
 ''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    @unittest.skipUnless(sys.platform.startswith('linux') and os.geteuid() != 0, 'Requiere permisos de tuberías Linux sin root')
-    def test_telegram_reads_inherited_pipe_without_reopening_it(self):
-        config=self.folder/'test.conf'
-        config.write_text('TELEGRAM_TOKEN=test-token\nTELEGRAM_CHAT_ID=test-chat\n')
-        self.stub('curl', '''[[ "$*" == *"text=Test message"* ]] || exit 99
-printf '%s\n' '{"ok":true}'
-''')
-        script=self.folder/'notify.sh'
-        script.write_text((ROOT/'bin/telegram-notify').read_text().replace('/opt/fumetaos/config/fumetaos.conf',str(config)))
-        read_fd,write_fd=os.pipe()
-        try:
-            os.fchmod(read_fd,0)
-            os.write(write_fd,b'Test message\n');os.close(write_fd);write_fd=None
-            result=subprocess.run(['bash',str(script)],stdin=read_fd,capture_output=True,text=True,env=self.env,timeout=5)
-            self.assertEqual(result.returncode,0,result.stderr)
-        finally:
-            os.close(read_fd)
-            if write_fd is not None:os.close(write_fd)
-
     def test_telegram_accepts_valid_json_with_whitespace(self):
         result = self.telegram("printf '%s\\n' '{\"ok\": true}'\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -119,7 +99,7 @@ printf '%s\n' '{"ok":true}'
                 result = self.telegram(body)
                 self.assertNotEqual(result.returncode, 0)
 
-    def long_test(self, status, max_wait=43200, usb_result=0):
+    def long_test(self, status, max_wait=43200):
         self.stub('smartctl', 'exit 99\n')
         reply = ('return 1' if status is None else
                  f"echo 'Self-test execution status: ({status}) test result'")
@@ -147,8 +127,6 @@ smartctl_cmd() {{
 '''
         return self.run_script('bin/fumetaos-smart-test', {
             'source /opt/fumetaos/core/common.sh': stub,
-            'source /opt/fumetaos/bin/fumetaos-smart-short-test': 'smart_short_devices() { return '+str(usb_result)+'; }',
-            'if [ ! -b "$WD_USB_DEVICE" ]; then': 'if false; then',
             'TELEGRAM_NOTIFY="/opt/fumetaos/bin/telegram-notify"': 'TELEGRAM_NOTIFY=""',
             'MAX_WAIT_SECONDS=43200': f'MAX_WAIT_SECONDS={max_wait}',
             'LOCK_FILE="/run/lock/fumetaos-smart-test.lock"': f'LOCK_FILE="{self.folder}/test.lock"',
@@ -168,11 +146,6 @@ smartctl_cmd() {{
     def test_long_smart_accepts_completed_ssd(self):
         result = self.long_test(0)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_long_smart_rejects_failed_usb_after_internal_success(self):
-        result = self.long_test(0, usb_result=20)
-        self.assertEqual(result.returncode, 20, result.stdout + result.stderr)
-        self.assertIn('USB WD: prueba SMART corta fallida', result.stdout)
 
     def test_long_smart_reports_in_progress_at_deadline(self):
         result = self.long_test(0, max_wait=0)
@@ -255,7 +228,7 @@ esac
                 self.env['TEST_UFW_STATUS'] = status
                 result = self.run_script('modules/monitor/security.sh', {
                     'UFW_BIN="/usr/sbin/ufw"': f'UFW_BIN="{checker}"',
-                    'DOCKER_STATUS="/usr/local/libexec/fumetaos/fumetaos-docker-firewall-status"': f'DOCKER_STATUS="{checker}"',
+                    'DOCKER_STATUS="/opt/fumetaos/bin/fumetaos-docker-firewall-status"': f'DOCKER_STATUS="{checker}"',
                 })
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
                 if status == 'inactive':

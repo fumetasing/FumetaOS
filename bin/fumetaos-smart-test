@@ -140,12 +140,4 @@ fi
 
 echo "✅ SSD Sistema: prueba larga terminada y SMART correcto"
 echo
-# El lunes también se comprueba el USB: una corta después de las largas internas.
-# Se conserva el bloqueo de esta ejecución; no se inicia otra unidad en paralelo.
-WD_USB_DEVICE=/dev/disk/by-id/usb-WD_Elements_25A3_3444475A3245315A-0:0
-if [ ! -b "$WD_USB_DEVICE" ]; then
-	fallar "USB WD: no está disponible para su prueba SMART nocturna"
-fi
-source /opt/fumetaos/bin/fumetaos-smart-short-test
-smart_short_devices "$WD_USB_DEVICE" || fallar "USB WD: prueba SMART corta fallida tras las largas internas"
-echo "✅ Pruebas SMART largas internas y corta USB terminadas correctamente"
+echo "✅ Pruebas SMART largas terminadas correctamente"

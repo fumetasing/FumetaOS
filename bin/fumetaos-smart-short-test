@@ -19,23 +19,18 @@ smart_short_ctl() {
 }
 
 smart_short_run() {
+	local device status attempt busy log first
+	local devices=("$HDD_DEVICE" "$SSD_DEVICE")
+	local log_devices=("$HDD_DEVICE")
+	if [ -n "${WD_USB_DEVICE:-}" ]; then
+		devices+=("$WD_USB_DEVICE")
+		log_devices+=("$WD_USB_DEVICE")
+	fi
 	exec 8>"$SHORT_LOCK" || return 20
 	flock -n 8 || {
 		smart_short_error 'Hay otra prueba SMART de FumetaOS en curso'
 		return 20
 	}
-	local devices=("$HDD_DEVICE" "$SSD_DEVICE")
-	[ -z "${WD_USB_DEVICE:-}" ] || devices+=("$WD_USB_DEVICE")
-	smart_short_devices "${devices[@]}"
-}
-
-# Puede reutilizarse durante la prueba larga, que ya mantiene el mismo bloqueo.
-smart_short_devices() {
-	local device status attempt busy log first
-	local devices=("$@") log_devices=()
-	for device in "${devices[@]}"; do
-		[ "$device" = "$SSD_DEVICE" ] || log_devices+=("$device")
-	done
 
 	# Comprobar todos los discos antes de iniciar nada.
 	for device in "${devices[@]}"; do
@@ -94,9 +89,7 @@ smart_short_devices() {
 		}
 		printf '%s\n' "$status" | grep -q PASSED || return 20
 	done
-	if [ "${#devices[@]}" -eq 1 ] && [ "${devices[0]}" = "${WD_USB_DEVICE:-}" ]; then
-		echo '✅ USB WD: prueba corta terminada sin errores; salud SMART correcta'
-	elif [ -n "${WD_USB_DEVICE:-}" ]; then
+	if [ -n "${WD_USB_DEVICE:-}" ]; then
 		echo '✅ HDD, SSD y WD USB: pruebas SMART cortas terminadas sin errores; salud SMART correcta'
 	else
 		echo '✅ HDD y SSD: pruebas SMART cortas terminadas sin errores; salud SMART correcta'

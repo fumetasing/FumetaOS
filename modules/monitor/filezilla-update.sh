@@ -2,8 +2,6 @@
 # Consulta FileZilla en Docker Hub sin descargar imágenes ni instalar nada.
 set -o pipefail
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../core/image-security-base.sh"
-
 CONTENEDOR="big-bear-linuxserver-filezilla-app-1"
 REPOSITORIO="linuxserver/filezilla"
 ETIQUETA="latest"
@@ -27,14 +25,13 @@ if ! referencia_local="$(docker inspect --format '{{.Config.Image}}' "$CONTENEDO
 	aviso "no se pudo consultar el contenedor"
 fi
 
-referencia_base=$(fumetaos_image_security_base "$referencia_local" "$REPOSITORIO")
-case "$referencia_base" in
+case "$referencia_local" in
 linuxserver/filezilla:* | linuxserver/filezilla@sha256:* | lscr.io/linuxserver/filezilla:* | lscr.io/linuxserver/filezilla@sha256:*) ;;
 *) aviso "imagen distinta de LinuxServer; requiere revisión" ;;
 esac
 
-case "$referencia_base" in
-*@sha256:*) digest_local="${referencia_base##*@}" ;;
+case "$referencia_local" in
+*@sha256:*) digest_local="${referencia_local##*@}" ;;
 *)
 	digest_local="$(
 		docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$referencia_local" 2>/dev/null |
@@ -48,9 +45,6 @@ version_local="$(docker image inspect --format '{{index .Config.Labels "build_ve
 version_local="${version_local#Linuxserver.io version:- }"
 version_local="${version_local%% Build-date:*}"
 version_local="${version_local:-versión instalada}"
-if [ "$referencia_base" != "$referencia_local" ]; then
-	version_local="$version_local; bibliotecas corregidas localmente"
-fi
 
 token="$(
 	curl --silent --show-error --fail --connect-timeout 5 --max-time 15 \

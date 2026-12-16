@@ -53,9 +53,6 @@ run_case() {
         # Estas variables las consume nightly_run, definido en el archivo cargado.
         # shellcheck disable=SC2034
         VERIFY_STAMP="$TEST_DIR/$case_name/stamps/verify"
-        if [ "$day" -ne 1 ] && [ "$case_name" != verify_missing ] && [ ! -e "$VERIFY_STAMP" ]; then
-            touch "$VERIFY_STAMP"
-        fi
         # shellcheck disable=SC2034
         TRIM_STAMP="$TEST_DIR/$case_name/stamps/trim"
         if [ "$case_name" != trim_missing ] && [ ! -e "$TRIM_STAMP" ]; then
@@ -67,8 +64,6 @@ run_case() {
         STATUS_FILE="$TEST_DIR/$case_name/status"
         # shellcheck disable=SC2034
         LOCK_FILE="$TEST_DIR/$case_name/lock"
-        DOCKER_UPDATE_CONFIG="$TEST_DIR/$case_name/docker-policy"
-        touch "$DOCKER_UPDATE_CONFIG"
         TEST_LOG="$TEST_DIR/$case_name/units"
         FAIL_UNIT="$fail_unit"
         # shellcheck disable=SC2034
@@ -153,13 +148,4 @@ assert_units trim_overdue "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short
 result="$(run_case trim_missing 2 2026-11 3)"
 assert_status trim_missing 0 "$result"
 assert_units trim_missing "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short-test.service
-result="$(run_case verify_missing 3 2026-11 4)"
-assert_status verify_missing 0 "$result"
-assert_units verify_missing "${BASE_UNITS[@]}" fumetaos-recovery-verify.service fumetaos-smart-short-test.service
-result="$(run_case docker_update_failure 2 2026-11 3 fumetaos-docker-update.service)"
-assert_status docker_update_failure 0 "$result"
-assert_field docker_update_failure result success
-if grep -q '^fumetaos-docker-update.service$' "$TEST_DIR/docker_update_failure/units"; then
-    fail 'Se ejecutó una actualización Docker automática pese a estar retirada'
-fi
-echo '✅ Dieciocho escenarios simulados correctos; ninguna tarea real iniciada.'
+echo '✅ Dieciséis escenarios simulados correctos; ninguna tarea real iniciada.'

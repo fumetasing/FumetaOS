@@ -179,9 +179,7 @@ recuperar_y_avisar() {
 
 	if registro="$(recuperar 2>&1)"; then
 		printf '%s\n' "$registro"
-		if [ -e "$aviso" ] && [ -f /etc/fumetaos/alerts-only ]; then
-			rm -f -- "$aviso"
-		elif [ -e "$aviso" ]; then
+		if [ -e "$aviso" ]; then
 			if printf '🟢 Time Capsule: servicio recuperado\n\n✅ Lectura SMB verificada desde CasaOS.\n' |
 				timeout 20 /opt/fumetaos/bin/telegram-notify; then
 				rm -f -- "$aviso"

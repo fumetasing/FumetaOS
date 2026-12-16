@@ -94,7 +94,7 @@ apt "${APT_OPTIONS[@]}" \
 	autoremove \
 	--purge
 
-if [ -f /var/run/reboot-required ] && [ ! -f /etc/fumetaos/alerts-only ]; then
+if [ -f /var/run/reboot-required ]; then
 	echo
 	echo "🟡 Hay un reinicio pendiente, pero no se reiniciará automáticamente"
 

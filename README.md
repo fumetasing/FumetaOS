@@ -147,11 +147,3 @@ utiliza la cadena de las 00:30, la rama `main` y SMB 3.1.1 para Time Capsule.
 
 MIT, según la declaración del proyecto. Conservar los avisos de licencia de las
 dependencias y de cualquier componente reconstruido por separado.
-
-Las correcciones locales de la auditoría y sus límites se describen en [docs/CORRECCIONES-AUDITORIA-20261211.md](docs/CORRECCIONES-AUDITORIA-20261211.md).
-
-La [coordinación opcional con Time Machine](docs/time-machine-nightly.md) permite pausar las copias del Mac durante la cadena nocturna, con despertar por red y recuperación posterior. Requiere configuración privada en ambos equipos.
-
-Las aplicaciones Docker se actualizan manualmente desde CasaOS. La cadena nocturna conserva las copias, mantenimiento de Ubuntu, limpieza y pruebas SMART; no actualiza contenedores. El [actualizador automático anterior](docs/docker-auto-update.md) queda retirado de la ejecución nocturna.
-
-Se envían informes completos a las 07:15 y 21:45 Europe/Madrid. La confirmación «Todo OK» de las 07:05 y el monitor adicional de incidencias quedan desactivados; se mantiene la vigilancia original de servicios y recursos. Véase [informes y avisos](docs/alertas.md).

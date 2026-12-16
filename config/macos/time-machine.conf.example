@@ -1,5 +1,0 @@
-# Instalar como /etc/fumetaos-time-machine.conf, root:wheel 0600.
-MAC_USER='usuario_del_mac'
-SERVER_USER='server'
-SERVER_HOST='192.168.1.3'
-SERVER_KEY='/Users/usuario_del_mac/.ssh/id_ed25519_servidor'
