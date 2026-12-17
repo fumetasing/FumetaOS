@@ -1,6 +1,7 @@
 #!/bin/bash
 
 ERROR=0
+RUNTIME_CHECK="/opt/fumetaos/core/runtime-security.py"
 UFW_BIN="/usr/sbin/ufw"
 DOCKER_STATUS="/usr/local/libexec/fumetaos/fumetaos-docker-firewall-status"
 
@@ -57,5 +58,12 @@ if [ -n "$POLICY" ]; then
 fi
 
 comprobar_proteccion_docker
+
+if python3 -B "$RUNTIME_CHECK" --check /opt/fumetaos >/dev/null 2>&1; then
+	echo "🟢 Instalación activa protegida"
+else
+	echo "🔴 Instalación activa: permisos inseguros o comprobación incompleta"
+	elevar_error 20
+fi
 
 exit "$ERROR"

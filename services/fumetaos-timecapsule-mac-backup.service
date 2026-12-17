@@ -10,4 +10,6 @@ User=root
 Nice=19
 IOSchedulingClass=idle
 TimeoutStartSec=24h
-ExecStart=/opt/fumetaos/bin/fumetaos-timecapsule-mac-backup
+KillMode=control-group
+TimeoutStopSec=60
+ExecStart=/usr/local/libexec/fumetaos-nightly-time-machine guarded fumetaos-timecapsule-mac-backup.service

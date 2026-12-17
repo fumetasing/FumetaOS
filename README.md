@@ -151,8 +151,14 @@ dependencias y de cualquier componente reconstruido por separado.
 
 La versión 2.4.89 parte de 2.4.74 con correcciones seleccionadas de permisos, firewall IPv6, histórico, arranque de protección Docker, consulta de VM y SMART corto del WD USB los lunes. Las aplicaciones Docker siguen actualizándose manualmente y los informes completos mantienen las 07:15 y 21:45.
 
-La pausa opcional de Time Machine utiliza el coordinador del Mac (pause/resume) y la configuración privada del servidor. Intenta despertar el Mac cada cinco segundos durante una hora y no inicia las copias si no puede confirmar la pausa. El final del servicio solicita la reanudación; si el Mac resulta inaccesible en ese momento, debe comprobarse manualmente que Time Machine vuelve a estar automático. Esta selección no instala un watchdog adicional en el Mac.
+Las copias de Time Capsule y espejo a Data WD usan una pausa confirmada de Time Machine. La espera del Mac queda limitada a 120 segundos; si no responde se omiten esas copias y se registra el error, pero continúan las copias locales, recuperación y mantenimiento. El servidor renueva la pausa cada 30 segundos y detiene la copia si pierde esa renovación. El Mac restaura su estado automático al caducar la pausa (180 segundos, comprobados cada 30), incluso si el servidor desaparece. La clave SSH solo permite check/pause/renew/resume desde el servidor, sin consola, PTY ni reenvíos. El nuevo instalador requiere también actualizar el coordinador del Mac.
 
 ### Informes diarios resumidos
 
-A las 07:15 y 21:45 se ejecutan las comprobaciones completas existentes, incluido SMART, junto con el estado de la cadena nocturna y las unidades fallidas. Solo se envía `🟢 Todo OK` si todas terminan correctamente y sin avisos. Los errores, consultas incompletas o actualizaciones pendientes envían el informe completo. Los informes largos se dividen en mensajes consecutivos. No añade horarios ni otro monitor.
+A las 07:15 y 21:45 se ejecutan las comprobaciones completas existentes, incluido SMART, junto con el estado de la cadena nocturna y las unidades fallidas. Solo se envía `Todo OK` si todas terminan correctamente y sin avisos. Los errores, consultas incompletas o actualizaciones pendientes envían el informe completo. Los informes largos se dividen en mensajes consecutivos. No añade horarios ni otro monitor.
+
+### Instalación protegida y red
+
+El proyecto editable se mantiene separado de la instalación activa: bin, core, módulos, apps y configuración ejecutada pertenecen a root y no son escribibles por server. Doctor comprueba esta separación. Los datos de usuario siguen siendo escribibles.
+
+La red se configura en `/etc/fumetaos/network.json` (ejemplo en `config/network.json.example`), con interfaz LAN, prefijo IPv4, IP del servidor, interfaz Tailscale y puerto de Transmission. El firewall utiliza esa interfaz explícita y los prefijos IPv6 locales que tiene asignados, sin deducir la LAN de una ruta de Internet que pudiera pasar por Tailscale. Tras cambiar la red hay que reaplicar el firewall y reiniciar el controlador de puertos.

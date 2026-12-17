@@ -1,0 +1,13 @@
+#!/bin/bash
+# Forced SSH command: no shell, arbitrary arguments, PTY or forwarding.
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+original="${SSH_ORIGINAL_COMMAND:-}"
+if [ -z "$original" ] && [ "$#" -eq 1 ]; then original="fumetaos-tm $1"; fi
+case "$original" in
+'fumetaos-tm check' | '/usr/local/libexec/fumetaos-time-machine-ssh check') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-guard --check ;;
+'fumetaos-tm pause' | '/usr/local/libexec/fumetaos-time-machine-ssh pause') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-guard pause ;;
+'fumetaos-tm renew' | '/usr/local/libexec/fumetaos-time-machine-ssh renew') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-guard renew ;;
+'fumetaos-tm resume' | '/usr/local/libexec/fumetaos-time-machine-ssh resume') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-guard resume ;;
+*) echo 'Esta clave solo permite coordinar Time Machine' >&2; exit 64 ;;
+esac

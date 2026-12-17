@@ -1,0 +1,64 @@
+#!/usr/bin/python3
+"""Validated root-owned network settings; never select a Tailscale exit route."""
+import ipaddress
+import json
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+CONFIG = Path('/etc/fumetaos/network.json')
+
+
+def load_config(path=CONFIG):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise ValueError('Configuración de red insegura')
+    c = json.loads(path.read_text())
+    for key in ('interface', 'tailscale_interface'):
+        if not re.fullmatch(r'[a-zA-Z0-9_.:-]{1,15}', c[key]):
+            raise ValueError('Interfaz inválida')
+    if c['interface'] == c['tailscale_interface']:
+        raise ValueError('La interfaz LAN no puede ser Tailscale')
+    network = ipaddress.IPv4Network(c['lan_ipv4'])
+    address = ipaddress.IPv4Address(c['server_ipv4'])
+    if address not in network or network.prefixlen == 0:
+        raise ValueError('Dirección LAN inválida')
+    if not isinstance(c['peer_port'], int) or not 1 <= c['peer_port'] <= 65535:
+        raise ValueError('Puerto inválido')
+    c['lan_ipv4'] = str(network)
+    c['server_ipv4'] = str(address)
+    return c
+
+
+def lan6(c):
+    entries = json.loads(subprocess.check_output(
+        ['ip', '-j', '-6', 'address', 'show', 'dev', c['interface']], text=True))
+    prefixes = {'fe80::/10'}
+    for entry in entries:
+        for a in entry.get('addr_info', []):
+            if a.get('family') == 'inet6' and a.get('scope') == 'global':
+                network = ipaddress.IPv6Network(a['local'] + '/' + str(a['prefixlen']), strict=False)
+                if network.prefixlen < 48:
+                    raise ValueError('Prefijo IPv6 LAN demasiado amplio')
+                prefixes.add(str(network))
+    return sorted(prefixes)
+
+
+def main(args):
+    if len(args) != 1 or args[0] not in ('interface', 'tailscale_interface', 'lan_ipv4', 'server_ipv4', 'peer_port', 'lan6'):
+        return 64
+    c = load_config()
+    if args[0] == 'lan6':
+        print('\n'.join(lan6(c)))
+    else:
+        print(c[args[0]])
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        print('No se pudo validar la configuración de red', file=sys.stderr)
+        sys.exit(20)

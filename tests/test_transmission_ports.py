@@ -33,6 +33,11 @@ class FakeController(ports.Controller):
 
 
 class PortLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        patched = mock.patch.object(ports, 'peer_rule', return_value=['allow', 'in', 'on', 'br0', 'to', '192.168.1.3', 'port', '51413'])
+        patched.start()
+        self.addCleanup(patched.stop)
+
     def test_recovery_startup_is_a_planned_interruption(self):
         with mock.patch.object(ports.subprocess, 'check_output', return_value='activating\n'):
             self.assertTrue(ports.recovery_running())

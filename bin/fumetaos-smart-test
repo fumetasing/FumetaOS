@@ -134,7 +134,9 @@ if ! grep -Eq 'Self-test execution status:[[:space:]]*\([[:space:]]*0\)' <<<"$ES
 	fallar "SSD Sistema: la prueba larga no terminó correctamente"
 fi
 
-if ! smartctl_cmd -H "$SSD_DEVICE" 2>&1 | grep -q 'PASSED'; then
+SALUD_SSD="$(smartctl_cmd -H "$SSD_DEVICE" 2>&1)" ||
+	fallar "SSD Sistema: no se pudo consultar SMART tras la prueba larga"
+if ! grep -q 'PASSED' <<<"$SALUD_SSD"; then
 	fallar "SSD Sistema: SMART no informa un estado correcto tras la prueba larga"
 fi
 

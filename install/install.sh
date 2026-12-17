@@ -216,6 +216,14 @@ instalar() {
 		echo "⏭️ Conservando configuración existente"
 	fi
 
+	for runtime_dir in services sudoers; do
+		[[ ! -L "$BASE/$runtime_dir" ]] || return 20
+		mkdir -p "$BASE/$runtime_dir"
+		cp -r -- "$PACKAGE/$runtime_dir/." "$BASE/$runtime_dir/" || return 20
+	done
+	install -o root -g root -m 644 "$PACKAGE/VERSION" "$BASE/VERSION"
+	python3 -B "$PACKAGE/core/runtime-security.py" --harden "$BASE" || return 20
+
 	# Copias independientes: /opt/fumetaos/bin puede enlazar a un proyecto editable.
 	for TRUST_PATH in /usr/local /usr/local/libexec /usr/local/libexec/fumetaos; do
 		[[ ! -L "$TRUST_PATH" ]] || return 20
@@ -225,10 +233,15 @@ instalar() {
 		fi
 	done
 	install -d -o root -g root -m 755 /usr/local/libexec/fumetaos
-	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall fumetaos-nightly-time-machine; do
+	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall fumetaos-nightly-time-machine fumetaos-network; do
 		[[ ! -L "/usr/local/libexec/fumetaos/$HELPER" ]] || return 20
 		install -o root -g root -m 755 "$PACKAGE/bin/$HELPER" "/usr/local/libexec/fumetaos/$HELPER"
 	done
+
+	if [ ! -e /etc/fumetaos/network.json ]; then
+		install -D -o root -g root -m 644 "$PACKAGE/config/network.json.example" /etc/fumetaos/network.json
+	fi
+	/usr/local/libexec/fumetaos/fumetaos-network interface >/dev/null || return 20
 
 	# La coordinación es opcional: solo se activa con configuración privada válida.
 	if [ -e /etc/fumetaos/nightly-time-machine.json ] || [ -L /etc/fumetaos/nightly-time-machine.json ]; then

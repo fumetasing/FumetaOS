@@ -65,7 +65,7 @@ class CoordinationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 M['load_config'](path)
 
-    def test_no_pause_if_unreachable_and_resume_does_not_wake(self):
+    def test_no_pause_if_unreachable_and_resume_is_bounded(self):
         with patch.dict(G, CONFIG=Mock(), load_config=Mock(return_value=CONFIG), wait_for_mac=Mock(return_value=False)), patch.object(G['subprocess'], 'run', return_value=Mock(returncode=0)) as run:
             self.assertEqual(M['main'](['pause']), 1)
             run.assert_not_called()
@@ -80,6 +80,7 @@ class CoordinationTests(unittest.TestCase):
         dropin = (ROOT/'config/systemd/fumetaos-nightly.service.d/90-time-machine.conf').read_text()
         self.assertIn('ExecStartPre=', dropin)
         self.assertIn('ExecStopPost=', dropin)
+        self.assertNotIn('ExecStartPre=/', dropin)
 
 class MacRecoveryTests(unittest.TestCase):
     def test_restore_previous_automatic_state(self):
@@ -95,7 +96,7 @@ class MacRecoveryTests(unittest.TestCase):
             mock.write_text('#!/bin/bash\ncase "$1" in\nstat) echo 0:600 ;;\ndefaults) echo "${MOCK_ENABLED:-1}" ;;\ntmutil) echo "$2" >> "' + str(calls) + '"; if [ "$2" = status ]; then echo "Running = 0;"; fi ;;\nsudo) echo "${MOCK_SERVER:-inactive}" ;;\nesac\n')
             mock.chmod(0o755)
             source = (ROOT/'config/macos/fumetaos-time-machine-guard').read_text()
-            source = source.replace('/etc/fumetaos-time-machine.conf', str(config)).replace('/var/db/fumetaos-time-machine-pause', str(state))
+            source = source.replace('/etc/fumetaos-time-machine.conf', str(config)).replace('/var/db/fumetaos-time-machine-pause', str(state)).replace('/var/run/fumetaos-time-machine.lock', str(base/'lock'))
             for command in ('tmutil', 'defaults', 'sudo'):
                 source = source.replace('/usr/bin/' + command, str(mock) + ' ' + command)
             source = source.replace("stat -f '%u:%Lp'", str(mock)+' stat').replace('logger -t fumetaos-timemachine', ':')
@@ -109,7 +110,23 @@ class MacRecoveryTests(unittest.TestCase):
             run('pause', MOCK_ENABLED='0'); run('resume')
             self.assertNotIn('enable', calls.read_text().splitlines())
             result=subprocess.run(['/bin/bash',str(script),'watchdog'],capture_output=True)
-            self.assertEqual(result.returncode,64)
+            self.assertEqual(result.returncode,0)
+
+class LeaseRecoveryTests(unittest.TestCase):
+    def test_mac_recovers_after_server_disappears_but_not_while_lease_valid(self):
+        import os, subprocess
+        with tempfile.TemporaryDirectory() as folder:
+            base=Path(folder);state=base/'state';calls=base/'calls'
+            mock=base/'tmutil';mock.write_text('#!/bin/bash\necho "$1" >> "'+str(calls)+'"\n');mock.chmod(0o755)
+            text=(ROOT/'config/macos/fumetaos-time-machine-guard').read_text().replace('/var/db/fumetaos-time-machine-pause',str(state)).replace('/var/run/fumetaos-time-machine.lock',str(base/'lock')).replace('/usr/bin/tmutil',str(mock)).replace('logger -t fumetaos-timemachine',':')
+            script=base/'guard';script.write_text(text)
+            state.write_text('1 4102444800\n')
+            subprocess.run(['bash',str(script),'watchdog'],check=True)
+            self.assertTrue(state.exists());self.assertFalse(calls.exists())
+            state.write_text('1 0\n');subprocess.run(['bash',str(script),'watchdog'],check=True)
+            self.assertFalse(state.exists());self.assertIn('enable',calls.read_text())
+            calls.write_text('');state.write_text('0 0\n');subprocess.run(['bash',str(script),'watchdog'],check=True)
+            self.assertEqual(calls.read_text(),'')
 
 
 

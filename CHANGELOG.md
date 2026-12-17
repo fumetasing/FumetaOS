@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## v2.4.91
+
+- Separa la instalación activa del proyecto editable y comprueba su protección en Doctor y en los informes de seguridad.
+- Limita la clave SSH del servidor al Mac a check/pause/renew/resume, sin consola, PTY ni reenvíos. Time Machine tiene pausa renovable y recuperación local por caducidad.
+- Acota la coordinación a las dos copias a Data WD: si el Mac no responde, se omiten esas copias y continúa la recuperación y el mantenimiento. El guardián y la copia comparten servicio para detenerse juntos si hay un fallo.
+- Oculta el token de Telegram en los argumentos de curl, corrige la comprobación SMART final y centraliza la red en configuración protegida, con interfaz explícita y prefijos IPv6 LAN.
+- El mensaje de éxito es exactamente «Todo OK», sin icono. Conserva informes completos ante avisos, horarios 07:15/21:45 y actualizaciones Docker manuales.
+
 ## v2.4.90
 
 - Conserva las comprobaciones completas de los informes de las 07:15 y 21:45, incluido SMART. Envía «🟢 Todo OK» solo si el informe, la cadena nocturna y la consulta de unidades fallidas se completan correctamente, sin avisos ni actualizaciones pendientes.

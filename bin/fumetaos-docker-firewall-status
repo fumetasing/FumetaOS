@@ -5,17 +5,27 @@ export LC_ALL=C
 [[ "$#" -eq 0 ]] || exit 20
 systemctl is-enabled --quiet fumetaos-docker-firewall.service
 systemctl is-active --quiet fumetaos-docker-firewall.service
-interface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="dev") {print $(i+1);exit}}')
+NETWORK_HELPER=/usr/local/libexec/fumetaos/fumetaos-network
+interface="$("$NETWORK_HELPER" interface)"
+LAN="$("$NETWORK_HELPER" lan_ipv4)"
+TAILSCALE_INTERFACE="$("$NETWORK_HELPER" tailscale_interface)"
+PEER_PORT="$("$NETWORK_HELPER" peer_port)"
+LAN6_TEXT="$("$NETWORK_HELPER" lan6)"
+mapfile -t LAN6 <<<"$LAN6_TEXT"
 [[ "$interface" =~ ^[a-zA-Z0-9_.:-]+$ ]] || exit 20
 for tool in iptables ip6tables; do
 	actual=$("$tool" -w 10 -S FUMETAOS-DOCKER | sed '/^-N /d')
 	expected="-A FUMETAOS-DOCKER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN"
 	if [[ "$tool" == iptables ]]; then
-		expected+=$'\n'"-A FUMETAOS-DOCKER -s 192.168.1.0/24 -i $interface -j RETURN"
+		expected+=$'\n'"-A FUMETAOS-DOCKER -s $LAN -i $interface -j RETURN"
+	else
+		for prefix in "${LAN6[@]}"; do
+			expected+=$'\n'"-A FUMETAOS-DOCKER -s $prefix -i $interface -j RETURN"
+		done
 	fi
-	expected+=$'\n'"-A FUMETAOS-DOCKER -i tailscale0 -j RETURN"
-	expected+=$'\n'"-A FUMETAOS-DOCKER -i $interface -p tcp -m tcp --dport 51413 -j RETURN"
-	expected+=$'\n'"-A FUMETAOS-DOCKER -i $interface -p udp -m udp --dport 51413 -j RETURN"
+	expected+=$'\n'"-A FUMETAOS-DOCKER -i $TAILSCALE_INTERFACE -j RETURN"
+	expected+=$'\n'"-A FUMETAOS-DOCKER -i $interface -p tcp -m tcp --dport $PEER_PORT -j RETURN"
+	expected+=$'\n'"-A FUMETAOS-DOCKER -i $interface -p udp -m udp --dport $PEER_PORT -j RETURN"
 	expected+=$'\n'"-A FUMETAOS-DOCKER -i $interface -j DROP"
 	expected+=$'\n'"-A FUMETAOS-DOCKER -j RETURN"
 	[[ "$actual" == "$expected" ]] || exit 20

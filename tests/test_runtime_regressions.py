@@ -78,7 +78,7 @@ esac
 
     def telegram(self, body):
         config = self.folder / 'test.conf'
-        config.write_text('TELEGRAM_TOKEN=test-token\nTELEGRAM_CHAT_ID=test-chat\n')
+        config.write_text('TELEGRAM_TOKEN=123:fake-token\nTELEGRAM_CHAT_ID=-123\n')
         self.stub('curl', body)
         return self.run_script('bin/telegram-notify',
                               {'/opt/fumetaos/config/fumetaos.conf': str(config)})
@@ -224,6 +224,8 @@ done
         checker = self.folder / 'checker'
         checker.write_text('#!/bin/bash\nexit 0\n')
         checker.chmod(0o755)
+        runtime=self.folder/'runtime.py'
+        runtime.write_text('import os;raise SystemExit(int(os.environ.get("TEST_RUNTIME_FAIL","0")))\n')
         self.stub('sudo', '''case "$*" in
 *"status verbose"*) printf 'Status: %s\\nDefault: deny (incoming)\\n' "$TEST_UFW_STATUS" ;;
 *"status"*) printf 'Status: %s\\n' "$TEST_UFW_STATUS" ;;
@@ -235,6 +237,7 @@ esac
                 self.env['TEST_UFW_STATUS'] = status
                 result = self.run_script('modules/monitor/security.sh', {
                     'UFW_BIN="/usr/sbin/ufw"': f'UFW_BIN="{checker}"',
+                    'RUNTIME_CHECK="/opt/fumetaos/core/runtime-security.py"': f'RUNTIME_CHECK="{runtime}"',
                     'DOCKER_STATUS="/usr/local/libexec/fumetaos/fumetaos-docker-firewall-status"': f'DOCKER_STATUS="{checker}"',
                 })
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)

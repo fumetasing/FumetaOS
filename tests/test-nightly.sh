@@ -75,6 +75,9 @@ run_case() {
 
         systemctl() {
             [ "$1" = start ] || return 1
+            if [ "$FAIL_UNIT" = coordination ]; then
+                case "$2" in fumetaos-timecapsule-mac-backup.service|fumetaos-mac-backup.service) return 20 ;; esac
+            fi
             printf '%s\n' "$2" >>"$TEST_LOG"
             [ "$2" != "$FAIL_UNIT" ]
         }
@@ -149,3 +152,9 @@ result="$(run_case trim_missing 2 2026-11 3)"
 assert_status trim_missing 0 "$result"
 assert_units trim_missing "${BASE_UNITS[@]}" fstrim.service fumetaos-smart-short-test.service
 echo '✅ Dieciséis escenarios simulados correctos; ninguna tarea real iniciada.'
+
+result="$(run_case mac_missing 3 2026-11 3 coordination)"
+assert_status mac_missing 20 "$result"
+assert_units mac_missing fumetaos-backup.service fumetaos-recovery-backup.service fumetaos-system-upgrade.service fumetaos-docker-clean.service fumetaos-smart-short-test.service
+assert_field mac_missing result failed
+echo '✅ Mac inaccesible: las copias independientes y mantenimiento continúan.'

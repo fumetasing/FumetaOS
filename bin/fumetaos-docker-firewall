@@ -5,9 +5,12 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C
 
 CHAIN="FUMETAOS-DOCKER"
-LAN="192.168.1.0/24"
-TAILSCALE_INTERFACE="tailscale0"
-PEER_PORT="51413"
+NETWORK_HELPER=/usr/local/libexec/fumetaos/fumetaos-network
+LAN="$("$NETWORK_HELPER" lan_ipv4)"
+TAILSCALE_INTERFACE="$("$NETWORK_HELPER" tailscale_interface)"
+PEER_PORT="$("$NETWORK_HELPER" peer_port)"
+LAN6_TEXT="$("$NETWORK_HELPER" lan6)"
+mapfile -t LAN6 <<<"$LAN6_TEXT"
 
 [ "$(id -u)" -eq 0 ] || {
 	echo "Ejecuta este comando con sudo." >&2
@@ -42,8 +45,7 @@ flock -x -w 60 9 || {
 }
 
 obtener_interfaz_externa() {
-	ip -4 route get 1.1.1.1 |
-		awk '{ for (i=1; i<=NF; i++) if ($i=="dev") {print $(i+1); exit} }'
+	"$NETWORK_HELPER" interface
 }
 
 reglas() {
@@ -61,8 +63,12 @@ reglas() {
 
 reglas_ipv6() {
 	printf '%s\n' '*filter' ":$CHAIN - [0:0]"
+	printf '%s\n' "-A $CHAIN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN"
+	local prefix
+	for prefix in "${LAN6[@]}"; do
+		printf '%s\n' "-A $CHAIN -s $prefix -i $1 -j RETURN"
+	done
 	printf '%s\n' \
-		"-A $CHAIN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN" \
 		"-A $CHAIN -i $TAILSCALE_INTERFACE -j RETURN" \
 		"-A $CHAIN -i $1 -p tcp -m tcp --dport $PEER_PORT -j RETURN" \
 		"-A $CHAIN -i $1 -p udp -m udp --dport $PEER_PORT -j RETURN" \
@@ -84,7 +90,7 @@ aplicar() {
 		if [[ "$familia" == 4 ]]; then
 			comando=iptables; restaurar=iptables-restore; generador=reglas; esperado=7
 		else
-			comando=ip6tables; restaurar=ip6tables-restore; generador=reglas_ipv6; esperado=6
+			comando=ip6tables; restaurar=ip6tables-restore; generador=reglas_ipv6; esperado=$((6 + ${#LAN6[@]}))
 		fi
 		if ! "$comando" -w 10 -S DOCKER-USER >/dev/null 2>&1; then
 			"$comando" -w 10 -N DOCKER-USER

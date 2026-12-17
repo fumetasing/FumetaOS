@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import re
 import socket
+import signal
+import os
 import stat
 import subprocess
 import sys
@@ -35,7 +37,8 @@ def load_config(path=CONFIG):
 
 
 def ssh_command(config):
-    return ['/usr/sbin/runuser', '-u', config['local_user'], '--', '/usr/bin/ssh',
+    return ['/usr/sbin/runuser', '-u', config['local_user'], '--', '/usr/bin/ssh', '-F', '/dev/null',
+            '-o', 'ControlMaster=no', '-o', 'ControlPath=none',
             '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'ConnectTimeout=3',
             '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=1',
             '-i', config['identity'], config['mac_user'] + '@' + config['mac_host']]
@@ -61,7 +64,7 @@ def wait_for_mac(config):
             print(f'No se pudo enviar Wake-on-LAN: {exc}', flush=True)
         try:
             timeout = min(max(0.1, interval - 1), max(0.1, deadline - time.monotonic()))
-            ready = subprocess.run(ssh_command(config) + ['/usr/bin/true'], timeout=timeout,
+            ready = subprocess.run(ssh_command(config) + ['/usr/local/libexec/fumetaos-time-machine-ssh check'], timeout=timeout,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
         except subprocess.TimeoutExpired:
             ready = False
@@ -71,38 +74,97 @@ def wait_for_mac(config):
         if attempt == 1 or attempt % max(1, 60 // interval) == 0:
             print(f'Esperando al Mac: intento {attempt}.', flush=True)
         time.sleep(max(0, min(start + attempt * interval, deadline) - time.monotonic()))
-    print('Mac inaccesible: no se inicia la cadena nocturna.', file=sys.stderr, flush=True)
+    print('Mac inaccesible: se omite únicamente la copia que necesita la pausa.', file=sys.stderr, flush=True)
     return False
+
+
+UNITS = {
+    'fumetaos-timecapsule-mac-backup.service': '/opt/fumetaos/bin/fumetaos-timecapsule-mac-backup',
+    'fumetaos-mac-backup.service': '/opt/fumetaos/bin/fumetaos-mac-backup',
+}
+
+def stop_copy(process):
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        process.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=5)
+
+
+
+def remote(config, action):
+    try:
+        return subprocess.run(ssh_command(config) + ['/usr/local/libexec/fumetaos-time-machine-ssh ' + action],
+                              timeout=75 if action == 'pause' else 15).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return 1
+
+
+def guarded(config, unit):
+    if unit not in UNITS:
+        return 64
+    if not wait_for_mac(config) or remote(config, 'pause') != 0:
+        remote(config, 'resume')
+        return 20
+    process = None
+    result = 20
+    def interrupted(signum, frame):
+        raise InterruptedError('Coordinación interrumpida')
+    previous = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        if remote(config, 'renew') != 0:
+            return 20
+        process = subprocess.Popen([UNITS[unit]], start_new_session=True)
+        while True:
+            try:
+                result = process.wait(timeout=30)
+                break
+            except subprocess.TimeoutExpired:
+                if remote(config, 'renew') != 0:
+                    # Stop the copy before the Mac lease can expire.
+                    stop_copy(process)
+                    return 20
+    finally:
+        try:
+            if process is not None and process.poll() is None:
+                stop_copy(process)
+        finally:
+            if remote(config, 'resume') != 0:
+                print('No se confirmó la reanudación; el Mac la recuperará al caducar la pausa.', file=sys.stderr)
+                result = 20
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+    return result
 
 
 def main(args=None):
     args = sys.argv[1:] if args is None else args
-    if len(args) != 1 or args[0] not in ('pause', 'resume', '--check'):
-        return 64
-    if not CONFIG.exists():
-        if CONFIG.is_symlink():
-            return 1
-        print('Coordinación Time Machine sin configurar; no se aplica pausa.')
-        return 0
-    config = load_config(CONFIG)
-    action = args[0]
-    if action == '--check':
+    if args == ['--check']:
+        load_config()
         print('Configuración Time Machine válida.')
         return 0
-    if action == 'pause' and not wait_for_mac(config):
-        return 1
-    command = ssh_command(config) + ['/usr/bin/sudo', '-n',
-                                   '/usr/local/libexec/fumetaos-time-machine-guard', action]
-    try:
-        return subprocess.run(command, timeout=100 if action == 'pause' else 30).returncode
-    except subprocess.TimeoutExpired:
-        print(f'Time Machine: tiempo agotado al ejecutar {action}.', file=sys.stderr)
-        return 1
+    if len(args) == 2 and args[0] == 'guarded' and args[1] in UNITS:
+        if not CONFIG.exists():
+            print('Falta coordinación Time Machine; copia omitida.', file=sys.stderr)
+            return 20
+        return guarded(load_config(), args[1])
+    if len(args) == 1 and args[0] in ('pause', 'resume'):
+        config = load_config()
+        if args[0] == 'pause' and not wait_for_mac(config):
+            return 1
+        return remote(config, args[0])
+    return 64
 
 
 if __name__ == '__main__':
     try:
         sys.exit(main())
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         print(f'Time Machine: {error}', file=sys.stderr)
-        sys.exit(1)
+        sys.exit(20)

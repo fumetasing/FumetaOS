@@ -122,6 +122,7 @@ echo
 check "Configuración privada legible" configuracion_privada_legible "$CONFIG_FILE"
 check "Versión" test -f "$VERSION_FILE"
 check "Scripts ejecutables" test -x "$BIN_DIR/fumetaos"
+check "Instalación activa protegida" python3 -B "$CORE_DIR/runtime-security.py" --check "$FUMETAOS_HOME"
 
 echo
 echo "🔧 Configuración"

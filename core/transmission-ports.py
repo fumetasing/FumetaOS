@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Open peer forwarding only while Transmission has active/queued downloads."""
 import base64
+import runpy
 import json
 import os
 import pathlib
@@ -13,7 +14,12 @@ import time
 import urllib.error
 import urllib.request
 
-RULE = ['allow', 'in', 'on', 'br0', 'to', '192.168.1.3', 'port', '51413']
+NETWORK_HELPER = pathlib.Path(__file__).resolve().parents[1] / 'bin/fumetaos-network'
+
+def peer_rule():
+    c = runpy.run_path(str(NETWORK_HELPER))['load_config']()
+    return ['allow', 'in', 'on', c['interface'], 'to', c['server_ipv4'], 'port', str(c['peer_port'])]
+
 COMMENT = ['comment', 'FumetaOS Transmission host']
 STATUS = pathlib.Path('/run/fumetaos-transmission-ports/status.json')
 
@@ -94,7 +100,7 @@ class Controller:
                                        and 'FumetaOS Transmission host' in line
                                        for line in existing.splitlines()):
                 continue
-            rule = RULE + ['proto', proto] + COMMENT
+            rule = peer_rule() + ['proto', proto] + COMMENT
             args = ['ufw'] + (rule if enabled else ['--force', 'delete'] + rule)
             try:
                 result = subprocess.run(args, stdout=subprocess.DEVNULL,

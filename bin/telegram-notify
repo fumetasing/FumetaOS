@@ -40,13 +40,18 @@ fi
 # Envío Telegram
 ###########################################################
 
+# The token and chat ID travel through stdin, never through process arguments.
+telegram_config() {
+	printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_TOKEN"
+	printf 'request = "POST"\n'
+	printf 'data-urlencode = "chat_id=%s"\n' "$TELEGRAM_CHAT_ID"
+}
+[[ "$TELEGRAM_TOKEN" =~ ^[0-9]+:[a-zA-Z0-9_-]+$ ]] || exit 1
+[[ "$TELEGRAM_CHAT_ID" =~ ^-?[0-9]+$ ]] || exit 1
 RESPONSE="$(
-	curl --silent --show-error --fail \
-		--connect-timeout 10 --max-time 30 \
-		-X POST \
-		"https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
-		-d chat_id="$TELEGRAM_CHAT_ID" \
-		--data-urlencode text="$MESSAGE"
+	telegram_config | curl --silent --show-error --fail \
+		--connect-timeout 10 --max-time 30 --config - 2>/dev/null \
+		--data-urlencode text@/dev/fd/3 3<<<"$MESSAGE"
 )" || {
 	echo "Error de conexión enviando Telegram" >&2
 	exit 1
