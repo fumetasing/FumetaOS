@@ -6,7 +6,7 @@
 - Limita la clave SSH del servidor al Mac a check/pause/renew/resume, sin consola, PTY ni reenvíos. Time Machine tiene pausa renovable y recuperación local por caducidad.
 - Acota la coordinación a las dos copias a Data WD: si el Mac no responde, se omiten esas copias y continúa la recuperación y el mantenimiento. El guardián y la copia comparten servicio para detenerse juntos si hay un fallo.
 - Oculta el token de Telegram en los argumentos de curl, corrige la comprobación SMART final y centraliza la red en configuración protegida, con interfaz explícita y prefijos IPv6 LAN.
-- El mensaje de éxito es exactamente «Todo OK», sin icono. Conserva informes completos ante avisos, horarios 07:15/21:45 y actualizaciones Docker manuales.
+- El mensaje de éxito es exactamente «🟢 Server Status». Conserva informes completos ante avisos, horarios 07:15/21:45 y actualizaciones Docker manuales.
 
 ## v2.4.90
 

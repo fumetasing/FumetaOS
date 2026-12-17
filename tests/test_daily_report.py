@@ -33,7 +33,7 @@ class DailyReportTests(unittest.TestCase):
         return status, '\n'.join(messages), messages
 
     def test_only_exact_ok_after_all_checks_succeed(self):
-        self.assertEqual(self.run_report()[:2], (0, 'Todo OK'))
+        self.assertEqual(self.run_report()[:2], (0, '🟢 Server Status'))
 
     def test_warning_update_or_error_keeps_full_report(self):
         for code in (10, 20, 127):

@@ -155,7 +155,7 @@ Las copias de Time Capsule y espejo a Data WD usan una pausa confirmada de Time 
 
 ### Informes diarios resumidos
 
-A las 07:15 y 21:45 se ejecutan las comprobaciones completas existentes, incluido SMART, junto con el estado de la cadena nocturna y las unidades fallidas. Solo se envía `Todo OK` si todas terminan correctamente y sin avisos. Los errores, consultas incompletas o actualizaciones pendientes envían el informe completo. Los informes largos se dividen en mensajes consecutivos. No añade horarios ni otro monitor.
+A las 07:15 y 21:45 se ejecutan las comprobaciones completas existentes, incluido SMART, junto con el estado de la cadena nocturna y las unidades fallidas. Solo se envía `🟢 Server Status` si todas terminan correctamente y sin avisos. Los errores, consultas incompletas o actualizaciones pendientes envían el informe completo. Los informes largos se dividen en mensajes consecutivos. No añade horarios ni otro monitor.
 
 ### Instalación protegida y red
 

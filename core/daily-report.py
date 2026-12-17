@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 HOME = Path(__file__).resolve().parents[1]
-OK = 'Todo OK'
+OK = '🟢 Server Status'
 PERFECT = '🟢 Estado general: PERFECTO'
 ATTENTION = ('🟡', '🔴', '⚠', '❓', '🚨')
 
