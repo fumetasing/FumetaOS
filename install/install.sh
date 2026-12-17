@@ -178,19 +178,13 @@ instalar() {
 	echo "🚀 Instalando FumetaOS $FUMETAOS_VERSION"
 	echo
 
-	local ruta
 	if [[ "$EUID" -ne 0 ]]; then
 		echo "❌ Ejecuta el instalador con sudo." >&2
 		exit 20
 	fi
-	for ruta in bin core modules apps config VERSION; do
-		if [[ -L "$BASE/$ruta" ]]; then
-			echo "❌ La ruta $ruta está enlazada. Usa el procedimiento de actualización." >&2
-			exit 20
-		fi
-	done
 
 	crear_backup_previo
+	python3 -B "$PACKAGE/core/migrate-runtime.py" "$BASE" || return 20
 	configurar_journald
 	configurar_needrestart
 	configurar_arranque_proteccion_docker

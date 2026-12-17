@@ -77,22 +77,20 @@ class PackageUpdaterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 20, result.stderr)
         self.assertIn("bin/fumetaos-doctor", result.stderr)
 
-    def test_check_rejects_different_linked_version(self):
+    def test_check_accepts_different_linked_version_for_detaching(self):
         version = self.base / "VERSION"
         original = version.rename(self.base / "project-version")
         version.symlink_to(original)
         result = self.check()
-        self.assertEqual(result.returncode, 20, result.stderr)
-        self.assertIn("VERSION está enlazada", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(original.read_text(), "2.4.41\n")
 
-    def test_check_rejects_linked_code_when_it_differs(self):
+    def test_check_accepts_linked_code_for_detaching(self):
         destination = self.base / "bin"
         original = destination.rename(self.base / "project-bin")
         destination.symlink_to(original)
         result = self.check()
-        self.assertEqual(result.returncode, 20, result.stderr)
-        self.assertIn("directorio enlazado bin difiere", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_copy_failure_leaves_all_active_directories_intact(self):
         result = self.run_script("""

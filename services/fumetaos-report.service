@@ -7,4 +7,4 @@ Type=oneshot
 User=server
 SuccessExitStatus=10
 Environment=FUMETAOS_REPORT_WAKE_SMART=1
-ExecStart=/opt/fumetaos/bin/fumetaos-report
+ExecStart=/opt/fumetaos/bin/fumetaos-report --scheduled

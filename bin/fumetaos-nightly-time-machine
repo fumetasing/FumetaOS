@@ -31,8 +31,10 @@ def load_config(path=CONFIG):
         raise ValueError('La clave debe tener ruta absoluta')
     if not 1 <= config.get('interval_seconds', 5) <= 60:
         raise ValueError('Intervalo inválido')
-    if not 1 <= config.get('wait_seconds', 3600) <= 86400:
+    if not 1 <= config.get('wait_seconds', 120) <= 86400:
         raise ValueError('Espera inválida')
+    if not isinstance(config.get('pause_required', True), bool):
+        raise ValueError('pause_required debe ser booleano')
     return config
 
 
@@ -54,7 +56,7 @@ def wake(config):
 def wait_for_mac(config):
     interval = config.get('interval_seconds', 5)
     start = time.monotonic()
-    deadline = start + config.get('wait_seconds', 3600)
+    deadline = start + config.get('wait_seconds', 120)
     attempt = 0
     while time.monotonic() < deadline:
         attempt += 1
@@ -74,7 +76,7 @@ def wait_for_mac(config):
         if attempt == 1 or attempt % max(1, 60 // interval) == 0:
             print(f'Esperando al Mac: intento {attempt}.', flush=True)
         time.sleep(max(0, min(start + attempt * interval, deadline) - time.monotonic()))
-    print('Mac inaccesible: se omite únicamente la copia que necesita la pausa.', file=sys.stderr, flush=True)
+    print('Mac inaccesible: finalizó la espera acotada.', file=sys.stderr, flush=True)
     return False
 
 
@@ -109,7 +111,14 @@ def remote(config, action):
 def guarded(config, unit):
     if unit not in UNITS:
         return 64
-    if not wait_for_mac(config) or remote(config, 'pause') != 0:
+    if not wait_for_mac(config):
+        if config.get('pause_required', True):
+            return 20
+        # These fixed scripts copy server data, never live Time Machine bundles.
+        # Idle I/O reduces contention with a client that might reconnect.
+        print('Mac inaccesible: copia independiente con prioridad baja, sin pausa de Time Machine.', flush=True)
+        return subprocess.run(['/usr/bin/ionice', '-c', '3', '/usr/bin/nice', '-n', '19', UNITS[unit]]).returncode
+    if remote(config, 'pause') != 0:
         remote(config, 'resume')
         return 20
     process = None

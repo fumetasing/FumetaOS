@@ -50,10 +50,12 @@ telegram_config() {
 [[ "$TELEGRAM_CHAT_ID" =~ ^-?[0-9]+$ ]] || exit 1
 RESPONSE="$(
 	telegram_config | curl --silent --show-error --fail \
-		--connect-timeout 10 --max-time 30 --config - 2>/dev/null \
-		--data-urlencode text@/dev/fd/3 3<<<"$MESSAGE"
+		--connect-timeout 10 --max-time 30 --config - \
+		--data-urlencode text@/dev/fd/3 3<<<"$MESSAGE" 2>&1
 )" || {
-	echo "Error de conexión enviando Telegram" >&2
+	RESPONSE="${RESPONSE//"$TELEGRAM_TOKEN"/[token oculto]}"
+	RESPONSE="${RESPONSE//"$TELEGRAM_CHAT_ID"/[chat oculto]}"
+	printf 'Error enviando Telegram: %s\n' "$RESPONSE" >&2
 	exit 1
 }
 
@@ -65,6 +67,8 @@ if printf '%s\n' "$RESPONSE" | jq -e '.ok == true' >/dev/null 2>&1; then
 	exit 0
 fi
 
+RESPONSE="${RESPONSE//"$TELEGRAM_TOKEN"/[token oculto]}"
+RESPONSE="${RESPONSE//"$TELEGRAM_CHAT_ID"/[chat oculto]}"
 echo "Error enviando Telegram"
 printf '%s\n' "$RESPONSE"
 

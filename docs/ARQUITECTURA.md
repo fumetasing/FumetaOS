@@ -12,8 +12,10 @@ FumetaOS automatiza la operación de un servidor Ubuntu con CasaOS. El
   conserva los Compose efectivos.
 - El servidor monta los recursos de datos y SMB que utilizan las aplicaciones.
   Las máquinas virtuales dependen de libvirt y de sus discos.
-- El instalador utiliza el paquete generado por el proyecto. Si la instalación
-  enlaza código activo al repositorio local, revisa esos enlaces antes de moverlo.
+- El instalador utiliza el paquete generado por el proyecto. El actualizador
+  convierte los enlaces antiguos del código activo en copias protegidas sin modificar
+  sus destinos en el proyecto. Conserva la configuración privada y dispone de
+  recuperación si falla la sustitución de esos enlaces.
 
 ## Copias y recuperación
 

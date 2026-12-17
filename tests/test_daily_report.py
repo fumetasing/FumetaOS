@@ -15,7 +15,7 @@ spec.loader.exec_module(M)
 
 class DailyReportTests(unittest.TestCase):
     def run_report(self, health=(0, '🟢 Estado general: PERFECTO\n', ''),
-                   nightly=(0, '✅ Cadena nocturna completada\n', ''), units=(0, '', ''), send_status=0):
+                   nightly=(0, '✅ Cadena nocturna completada\n', ''), units=(0, '', ''), send_status=0, full=False):
         calls, messages = [], []
         def runner(args, **kw):
             calls.append(args)
@@ -28,12 +28,20 @@ class DailyReportTests(unittest.TestCase):
             messages.append(message)
             return send_status
         with contextlib.redirect_stderr(io.StringIO()):
-            status = M.main(ROOT, runner, sender)
+            status = M.main(ROOT, runner, sender, full=full)
         self.assertEqual(sum(c[0].endswith('fumetaos-health') for c in calls), 1)
         return status, '\n'.join(messages), messages
 
     def test_only_exact_ok_after_all_checks_succeed(self):
         self.assertEqual(self.run_report()[:2], (0, '🟢 Server Status'))
+
+    def test_manual_report_keeps_full_details_even_when_healthy(self):
+        with patch.object(M, 'runner_with_input', side_effect=lambda command, text: (0, text, '')):
+            status, text, messages = self.run_report(full=True)
+        self.assertEqual(status, 0)
+        self.assertIn(M.PERFECT, text)
+        self.assertNotIn('🌙 Cadena nocturna', text)
+        self.assertNotEqual(text, M.OK)
 
     def test_warning_update_or_error_keeps_full_report(self):
         for code in (10, 20, 127):
@@ -77,12 +85,18 @@ class DailyReportTests(unittest.TestCase):
     def test_telegram_failure_is_not_reported_as_success(self):
         self.assertEqual(self.run_report(send_status=1)[0], 20)
 
+    def test_complete_report_between_3500_and_4096_is_one_message(self):
+        report = '📦 Detalle del servidor\n' * 150 + '🟢 CasaOS al día\n🟢 Estado general: PERFECTO'
+        self.assertGreater(len(report.encode('utf-16-le')) // 2, 3500)
+        self.assertLessEqual(len(report.encode('utf-16-le')) // 2, 4096)
+        self.assertEqual(list(M.chunks(report)), [report])
+
     def test_long_report_keeps_everything_within_telegram_limit(self):
         report = ('🚨 detalle de prueba 🌙' * 450) + '\nfinal de diagnóstico'
         status, _, messages = self.run_report(health=(20, report, ''))
         self.assertEqual(status, 10)
         self.assertGreater(len(messages), 1)
-        self.assertTrue(all(len(p.encode('utf-16-le')) // 2 <= 3500 for p in messages))
+        self.assertTrue(all(len(p.encode('utf-16-le')) // 2 <= 4096 for p in messages))
         self.assertIn('final de diagnóstico', messages[-1])
         self.assertEqual(''.join(messages).count('detalle de prueba'), 450)
 

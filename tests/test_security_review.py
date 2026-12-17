@@ -44,6 +44,17 @@ class CoordinationFailureTests(unittest.TestCase):
         with patch.dict(G,wait_for_mac=Mock(return_value=False),remote=Mock(return_value=0)), patch.object(G['subprocess'],'Popen') as start:
             self.assertEqual(TM['guarded']({},self.unit),20);start.assert_not_called()
 
+    def test_independent_copy_runs_when_mac_absent_if_explicitly_enabled(self):
+        with patch.dict(G,wait_for_mac=Mock(return_value=False),remote=Mock()) as unused, patch.object(G['subprocess'],'run',return_value=Mock(returncode=0)) as run:
+            self.assertEqual(TM['guarded']({'pause_required':False},self.unit),0)
+            self.assertEqual(run.call_args.args[0],['/usr/bin/ionice','-c','3','/usr/bin/nice','-n','19',G['UNITS'][self.unit]])
+            G['remote'].assert_not_called()
+
+    def test_reachable_mac_with_failed_pause_still_fails(self):
+        with patch.dict(G,wait_for_mac=Mock(return_value=True),remote=Mock(return_value=1)), patch.object(G['subprocess'],'Popen') as start:
+            self.assertEqual(TM['guarded']({'pause_required':False},self.unit),20)
+            start.assert_not_called()
+
     def test_lost_renewal_stops_copy_and_resumes(self):
         process=Mock();process.wait.side_effect=[subprocess.TimeoutExpired('start',30),0]
         remote=Mock(side_effect=[0,0,1,0])
@@ -88,6 +99,21 @@ print('{"ok":true}')
             self.assertNotIn('Prueba',(base/'args').read_text())
             self.assertIn('123:fake-token',(base/'config').read_text())
             self.assertEqual((base/'message').read_text(),'Prueba 🌙\nSegunda línea\n')
+
+class TokenDiagnosticsTests(unittest.TestCase):
+    def test_curl_failure_has_diagnostics_without_credentials(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            base=Path(folder)
+            config=base/'private';config.write_text('TELEGRAM_TOKEN=123:fake-token\nTELEGRAM_CHAT_ID=-456\n')
+            script=base/'notify';script.write_text((ROOT/'bin/telegram-notify').read_text().replace('/opt/fumetaos/config/fumetaos.conf',str(config)))
+            curl=base/'curl';curl.write_text('#!/bin/sh\ncat >/dev/null\necho "curl: (6) DNS failure https://api.telegram.org/bot123:fake-token/sendMessage chat=-456" >&2\nexit 6\n');curl.chmod(0o755)
+            result=subprocess.run(['bash',str(script)],input='test',text=True,capture_output=True,env=dict(os.environ,PATH=str(base)+':'+os.environ['PATH']))
+            self.assertEqual(result.returncode,1)
+            self.assertIn('DNS failure',result.stderr)
+            self.assertNotIn('fake-token',result.stderr+result.stdout)
+            self.assertNotIn('-456',result.stderr+result.stdout)
+
 
 class RuntimeProtectionTests(unittest.TestCase):
     def fixture(self):

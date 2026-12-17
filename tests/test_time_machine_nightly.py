@@ -33,6 +33,12 @@ class CoordinationTests(unittest.TestCase):
         self.assertEqual(attempts, list(range(0, 3600, 5)))
         self.assertEqual(clock[0], 3600)
 
+    def test_missing_wait_uses_120_seconds(self):
+        clock=[0];config=dict(CONFIG);config.pop('wait_seconds')
+        with patch.object(G['time'],'monotonic',lambda:clock[0]), patch.object(G['time'],'sleep',lambda delay:clock.__setitem__(0,clock[0]+delay)), patch.dict(G,wake=Mock()), patch.object(G['subprocess'],'run',return_value=Mock(returncode=255)), contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+            self.assertFalse(M['wait_for_mac'](config))
+        self.assertEqual(clock[0],120)
+
     def test_ready_stops_waiting(self):
         with patch.dict(G, wake=Mock()), patch.object(G['subprocess'], 'run', return_value=Mock(returncode=0)) as run, contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(M['wait_for_mac'](CONFIG))

@@ -53,20 +53,11 @@ validar_paquete() {
 	local directorio
 	validar_contenido_paquete "$PACKAGE" $FUMETAOS_TIMERS
 
-	if [[ -L "$BASE/VERSION" ]] && ! cmp -s -- "$BASE/VERSION" "$PACKAGE/VERSION"; then
-		echo "❌ VERSION está enlazada al proyecto y difiere del paquete." >&2
-		return 20
-	fi
 	for directorio in bin core modules; do
-		if [[ -L "$BASE/$directorio" ]]; then
-			if ! diff -qr -- "$BASE/$directorio" "$PACKAGE/$directorio"; then
-				echo "❌ El directorio enlazado $directorio difiere del paquete." >&2
-				return 20
-			fi
-		elif [[ ! -d "$BASE/$directorio" ]]; then
+		[[ -d "$BASE/$directorio" ]] || {
 			echo "❌ Falta el directorio de la instalación: $directorio" >&2
 			return 20
-		fi
+		}
 	done
 
 }
@@ -74,7 +65,6 @@ validar_paquete() {
 preparar_directorios() {
 	local directorio
 	for directorio in bin core modules; do
-		[[ ! -L "$BASE/$directorio" ]] || continue
 		cp -r -- "$PACKAGE/$directorio" "$TEMPORAL/$directorio" || return 20
 	done
 }
@@ -166,6 +156,7 @@ actualizar() {
 	preparar_directorios
 
 	crear_backup
+	python3 -B "$PACKAGE/core/migrate-runtime.py" "$BASE" || return 20
 	sustituir_directorios
 	configurar_journald
 	configurar_needrestart

@@ -1,5 +1,15 @@
 # FumetaOS Changelog
 
+## v2.4.92
+
+- Convierte los enlaces antiguos del código activo en copias independientes al instalar o actualizar, sin modificar el proyecto ni la configuración privada. Recupera los enlaces si falla la migración.
+- Incluye un instalador del coordinador del Mac: clave SSH restringida, permisos sudo limitados y vigilante del sistema, con documentación y comprobaciones de recuperación.
+- Usa 120 segundos de espera predeterminada para el Mac. Permite continuar los espejos independientes con baja prioridad si el Mac no responde, mediante `pause_required: false`; un error de pausa en un Mac accesible sigue siendo un fallo.
+- Conserva diagnósticos de Telegram ocultando el token y el identificador de chat.
+- `fumetaos report` manual envía siempre el informe completo. Los envíos programados mantienen «🟢 Server Status» solo cuando todas las comprobaciones son correctas, a las 07:15 y 21:45.
+- El informe aprovecha el límite de 4096 unidades UTF-16 y omite el bloque redundante de cadena nocturna correcta, conservando su comprobación y sus errores. El informe habitual completo se ha validado en un único mensaje.
+- Validación real: los dos espejos terminaron correctamente con coordinación del Mac, sin reiniciar Samba, y Time Machine quedó habilitado. Prueba de informe completo: un mensaje de 3552 unidades UTF-16. Las aplicaciones Docker siguen actualizándose manualmente.
+
 ## v2.4.91
 
 - Separa la instalación activa del proyecto editable y comprueba su protección en Doctor y en los informes de seguridad.
