@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.94
+
+- La cadena nocturna espera cada cinco segundos a que termine cualquier copia de Time Machine en curso, sin cancelarla. Solo cuando está inactivo desactiva temporalmente nuevas copias y confirma el cierre limpio de la imagen y la conexión SMB antes de empezar.
+- Los reinicios Samba se aplazan si Time Machine está ocupado. Se conservan la pausa global renovable, la recuperación automática de 30 minutos y los informes a las 06:45 y 20:45.
+- Validación real: cadena nocturna completa correcta en 4 minutos y 45 segundos, con restauración de Time Machine. La comprobación independiente durante una copia activa confirmó que se espera sin interrumpirla ni desactivar las copias automáticas.
+
 ## v2.4.93
 
 - Pausa Time Machine antes de comenzar toda la cadena nocturna y restaura el estado automático anterior al terminar, incluso con errores. Los pasos internos comparten la misma pausa; si no se confirma el cierre del Mac, no comienza la cadena.

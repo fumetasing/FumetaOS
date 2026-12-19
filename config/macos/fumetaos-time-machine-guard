@@ -5,7 +5,7 @@ STATE=/var/db/fumetaos-time-machine-pause
 LOCK=/var/run/fumetaos-time-machine.lock
 LEASE=1800
 [ "$#" -eq 1 ] || exit 64
-case "$1" in pause|renew|resume|watchdog|--check) ;; *) exit 64 ;; esac
+case "$1" in pause|pause-idle|renew|resume|watchdog|--check) ;; *) exit 64 ;; esac
 # mkdir is atomic on macOS; do not allow overlapping watchdog and remote actions.
 locked=0
 for ((i=0;i<100;i++)); do
@@ -76,7 +76,13 @@ watchdog)
    fi
   fi
  fi ;;
-pause)
+pause|pause-idle)
+ # The nightly path never calls stopbackup. A busy client is retried.
+ if [ "$1" = pause-idle ]; then
+  status=$(/usr/bin/tmutil status) || exit 20
+  if /usr/bin/grep -Eq 'Running = 1;' <<<"$status"; then exit 75; fi
+  /usr/bin/grep -Eq 'Running = 0;' <<<"$status" || exit 20
+ fi
  if [ ! -f "$STATE" ]; then
   enabled=$(/usr/bin/defaults read /Library/Preferences/com.apple.TimeMachine AutoBackup 2>/dev/null || echo 0)
   [[ "$enabled" =~ ^[01]$ ]] || exit 1
@@ -84,7 +90,15 @@ pause)
   printf '%s %s\n' "$enabled" "$(($(date +%s)+LEASE))" >"$STATE"
  fi
  renew
- if ! /usr/bin/tmutil disable || ! /usr/bin/tmutil stopbackup; then resume; exit 1; fi
+ if ! /usr/bin/tmutil disable; then resume; exit 1; fi
+ if [ "$1" = pause-idle ]; then
+  status=$(/usr/bin/tmutil status) || { resume; exit 20; }
+  if /usr/bin/grep -Eq 'Running = 0;' <<<"$status"; then exit 0; fi
+  resume
+  if /usr/bin/grep -Eq 'Running = 1;' <<<"$status"; then exit 75; fi
+  exit 20
+ fi
+ if ! /usr/bin/tmutil stopbackup; then resume; exit 1; fi
  for ((i=0;i<60;i++)); do
   if /usr/bin/tmutil status | /usr/bin/grep -Eq 'Running = 0;'; then exit 0; fi
   sleep 1

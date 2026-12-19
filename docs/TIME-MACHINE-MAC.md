@@ -99,3 +99,10 @@ copias dedicadas; no mata APT a mitad de una actualización. Ante pérdida de
 renovación se interrumpe la orquestación y se detienen sus copias. Si el
 servidor desaparece, el vigilante del Mac restaura el estado al caducar el
 permiso. Un Mac que ya tuviera desactivadas las copias automáticas sigue así.
+
+La cadena nocturna espera cada 5 segundos mientras Time Machine copia, sin
+llamar a stopbackup ni desmontar el destino durante la copia. Cuando está
+inactivo, desactiva temporalmente nuevas copias automáticas, comprueba de nuevo
+que no haya una copia en curso y solo entonces cierra la imagen y la conexión.
+Si el Mac no confirma el estado o no permite el cierre, la cadena no empieza.
+El reinicio SMB independiente se aplaza si Time Machine está ocupado.

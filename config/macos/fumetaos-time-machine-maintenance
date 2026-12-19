@@ -50,7 +50,7 @@ def images_to_close(info, paths):
 def prepare(config):
     hosts = {h.lower().rstrip('.') for h in config['server_hosts']}
     share = config['share']
-    run([GUARD, 'pause'], 75)
+    run([GUARD, 'pause-idle'], 75)
     try:
         paths = mounts(run(['/sbin/mount']).decode(), hosts, share)
         info = plistlib.loads(run(['/usr/bin/hdiutil', 'info', '-plist']))
@@ -79,6 +79,12 @@ if __name__ == '__main__':
             raise ValueError('Configuración insegura')
         prepare(json.loads(CONFIG.read_text()))
         print('Time Machine cerrado limpiamente para mantenimiento SMB')
+    except subprocess.CalledProcessError as error:
+        if error.returncode == 75 and error.cmd == [GUARD, 'pause-idle']:
+            print('Time Machine sigue copiando; se espera su finalización.')
+            sys.exit(75)
+        print('No se pudo cerrar Time Machine: ' + str(error), file=sys.stderr)
+        sys.exit(20)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print('No se autoriza el reinicio SMB: ' + str(error), file=sys.stderr)
         sys.exit(20)

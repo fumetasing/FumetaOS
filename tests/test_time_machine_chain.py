@@ -23,6 +23,14 @@ class WholeChainTests(unittest.TestCase):
  def test_success_resumes_after_all_steps(self):
   result,calls,_,_=self.exercise(0)
   self.assertEqual(result,0);self.assertEqual([x.args[1] for x in calls.call_args_list],['prepare-smb-restart','renew','resume'])
+ def test_waits_until_backup_finishes_before_starting(self):
+  calls=Mock(side_effect=[75,75,0,0,0])
+  with patch.object(G['time'],'sleep') as sleep:
+   result,calls,_,process=self.exercise(0,remote=calls)
+  self.assertEqual(result,0)
+  self.assertEqual([x.args[1] for x in calls.call_args_list],['prepare-smb-restart']*3+['renew','resume'])
+  self.assertEqual([x.args[0] for x in sleep.call_args_list],[5,5])
+  process.wait.assert_called_once_with(timeout=5)
  def test_failed_chain_still_resumes_and_preserves_error(self):
   result,calls,_,_=self.exercise(20)
   self.assertEqual(result,20);self.assertEqual(calls.call_args.args[1],'resume')

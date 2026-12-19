@@ -183,8 +183,14 @@ def whole_chain(config, command=('/opt/fumetaos/bin/fumetaos-nightly',), cleanup
         try:
             if not wait_for_mac(config):
                 return 20
-            if remote(config, 'prepare-smb-restart') != 0:
-                return 20
+            while True:
+                ready = remote(config, 'prepare-smb-restart')
+                if ready == 0:
+                    break
+                if ready != 75:
+                    return 20
+                print('Time Machine en curso: esperando que termine sin interrumpir la copia.', flush=True)
+                time.sleep(5)
             if remote(config, 'renew') != 0:
                 return 20
             process = subprocess.Popen(list(command), start_new_session=True)
