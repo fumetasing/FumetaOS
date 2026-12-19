@@ -5,7 +5,7 @@
   "mac_user": "usuario_del_mac",
   "local_user": "server",
   "identity": "/home/server/.ssh/id_ed25519_fumetaos_mac",
-  "interval_seconds": 5,
+  "interval_seconds": 30,
   "wait_seconds": 120,
   "pause_required": false
 }

@@ -108,7 +108,7 @@ class MacRecoveryTests(unittest.TestCase):
                 source = source.replace('/usr/bin/' + command, str(mock) + ' ' + command)
             source = source.replace("stat -f '%u:%Lp'", str(mock)+' stat').replace('logger -t fumetaos-timemachine', ':')
             script = base/'guard'
-            script.write_text(source)
+            script.write_text(source.replace('/usr/bin/pmset', str(base/'no-pmset')))
             def run(action, **env):
                 subprocess.run(['/bin/bash', str(script), action], env=dict(os.environ, **env), check=True)
             run('pause'); run('resume')
@@ -126,7 +126,7 @@ class LeaseRecoveryTests(unittest.TestCase):
             base=Path(folder);state=base/'state';calls=base/'calls'
             mock=base/'tmutil';mock.write_text('#!/bin/bash\necho "$1" >> "'+str(calls)+'"\n');mock.chmod(0o755)
             text=(ROOT/'config/macos/fumetaos-time-machine-guard').read_text().replace('/var/db/fumetaos-time-machine-pause',str(state)).replace('/var/run/fumetaos-time-machine.lock',str(base/'lock')).replace('/usr/bin/tmutil',str(mock)).replace('logger -t fumetaos-timemachine',':')
-            script=base/'guard';script.write_text(text)
+            script=base/'guard';script.write_text(text.replace('/usr/bin/pmset',str(base/'no-pmset')))
             state.write_text('1 4102444800\n')
             subprocess.run(['bash',str(script),'watchdog'],check=True)
             self.assertTrue(state.exists());self.assertFalse(calls.exists())

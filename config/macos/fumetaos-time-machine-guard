@@ -5,6 +5,16 @@ STATE=/var/db/fumetaos-time-machine-pause
 LOCK=/var/run/fumetaos-time-machine.lock
 LEASE=1800
 [ "$#" -eq 1 ] || exit 64
+# launchd keeps this parent running; each check releases the lock before sleeping.
+if [ "$1" = watchdog-daemon ]; then
+ trap 'exit 0' TERM INT
+ while true; do
+  if ! /bin/bash "$0" watchdog; then
+   logger -t fumetaos-timemachine 'Falló una comprobación del vigilante; se reintentará'
+  fi
+  sleep 30
+ done
+fi
 case "$1" in pause|pause-idle|renew|resume|watchdog|--check) ;; *) exit 64 ;; esac
 # mkdir is atomic on macOS; do not allow overlapping watchdog and remote actions.
 locked=0

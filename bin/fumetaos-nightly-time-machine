@@ -31,7 +31,7 @@ def load_config(path=CONFIG):
         raise ValueError('MAC inválida')
     if not Path(config['identity']).is_absolute():
         raise ValueError('La clave debe tener ruta absoluta')
-    if not 1 <= config.get('interval_seconds', 5) <= 60:
+    if not 1 <= config.get('interval_seconds', 30) <= 60:
         raise ValueError('Intervalo inválido')
     if not 1 <= config.get('wait_seconds', 120) <= 86400:
         raise ValueError('Espera inválida')
@@ -56,7 +56,7 @@ def wake(config):
 
 
 def wait_for_mac(config):
-    interval = config.get('interval_seconds', 5)
+    interval = config.get('interval_seconds', 30)
     start = time.monotonic()
     deadline = start + config.get('wait_seconds', 120)
     attempt = 0
@@ -190,13 +190,13 @@ def whole_chain(config, command=('/opt/fumetaos/bin/fumetaos-nightly',), cleanup
                 if ready != 75:
                     return 20
                 print('Time Machine en curso: esperando que termine sin interrumpir la copia.', flush=True)
-                time.sleep(5)
+                time.sleep(30)
             if remote(config, 'renew') != 0:
                 return 20
             process = subprocess.Popen(list(command), start_new_session=True)
             while True:
                 try:
-                    result = process.wait(timeout=5)
+                    result = process.wait(timeout=30)
                     break
                 except subprocess.TimeoutExpired:
                     if remote(config, 'renew') != 0:
@@ -278,7 +278,7 @@ def guarded_copy(config, unit):
         process = subprocess.Popen([UNITS[unit]], start_new_session=True)
         while True:
             try:
-                result = process.wait(timeout=5)
+                result = process.wait(timeout=30)
                 break
             except subprocess.TimeoutExpired:
                 if remote(config, 'renew') != 0:

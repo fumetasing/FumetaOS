@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.95
+
+- El vigilante de Time Machine permanece ejecutándose en segundo plano; launchd lo recupera si termina inesperadamente. Comprueba el estado cada 30 segundos sin mantener el bloqueo entre comprobaciones.
+- Unifica a 30 segundos la renovación de la pausa, la espera de finalización de la copia y el intervalo predeterminado de contacto con el Mac. Conserva la caducidad de 30 minutos, la reactivación al finalizar y el cierre limpio previo a la cadena.
+- Validación: 210 pruebas en Ubuntu correctas y vigilante real comprobado con el mismo PID tras una comprobación completa, con Time Machine activado y sin pausa pendiente.
+
 ## v2.4.94
 
 - La cadena nocturna espera cada cinco segundos a que termine cualquier copia de Time Machine en curso, sin cancelarla. Solo cuando está inactivo desactiva temporalmente nuevas copias y confirma el cierre limpio de la imagen y la conexión SMB antes de empezar.

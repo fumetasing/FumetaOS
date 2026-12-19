@@ -30,8 +30,8 @@ Comprueba después en el Mac:
 launchctl print system/com.fumetaos.timemachine-guard
 ```
 
-El vigilante se ejecuta cada 5 segundos y normalmente figura como `not running`
-entre ejecuciones. Desde el servidor, con la identidad y usuario de la
+El vigilante permanece ejecutándose en segundo plano y comprueba el estado cada
+30 segundos. launchd lo vuelve a iniciar si termina inesperadamente. Desde el servidor, con la identidad y usuario de la
 configuración privada, la orden remota
 `/usr/local/libexec/fumetaos-time-machine-ssh check` debe funcionar; `id` debe
 ser rechazada. La comprobación de la pausa y su caducidad requiere una prueba
@@ -44,7 +44,7 @@ modificado por otros. El ejemplo público no contiene credenciales.
 
 - `wait_seconds`: 120 por defecto, también si se omite. Una configuración
   explícita anterior se conserva: revísala al actualizar.
-- `interval_seconds`: 5 por defecto.
+- `interval_seconds`: 30 por defecto.
 - `pause_required`: `false` permite ejecutar los dos espejos independientes
   con prioridad de E/S inactiva y prioridad de CPU baja si el Mac no responde.
   No modifica los paquetes de Time Machine ni reinicia Samba. La carga de E/S
@@ -54,9 +54,9 @@ modificado por otros. El ejemplo público no contiene credenciales.
 - Si el Mac responde pero falla la pausa, se conserva el error en ambos modos.
   No se oculta un coordinador mal instalado como si el portátil estuviera fuera.
 
-Cuando la pausa se consigue, el servidor la renueva cada 5 segundos. Si pierde
+Cuando la pausa se consigue, el servidor la renueva cada 30 segundos. Si pierde
 la renovación, detiene la copia. El Mac recupera el estado automático anterior
-al caducar el permiso de 1800 segundos (30 minutos), comprobado por el vigilante cada 5 segundos.
+al caducar el permiso de 1800 segundos (30 minutos), comprobado por el vigilante cada 30 segundos.
 
 ### Reinicios de Samba y reposo durante la copia
 
@@ -88,7 +88,7 @@ restaura su estado automático original al acabar, incluso si un paso falla.
 Si no se confirma la pausa, no comienza la cadena. La espera sigue acotada
 por la configuración privada; no se convierte en una espera indefinida.
 
-El coordinador renueva cada 5 segundos el permiso de 1800 segundos (30 minutos) del Mac.
+El coordinador renueva cada 30 segundos el permiso de 1800 segundos (30 minutos) del Mac.
 Las copias internas solo renuevan ese permiso; no lo liberan. Un reinicio
 Samba dentro de la cadena tampoco reactiva Time Machine. Fuera de la cadena
 se conserva la coordinación independiente de cada copia o reinicio SMB.
@@ -100,7 +100,7 @@ renovación se interrumpe la orquestación y se detienen sus copias. Si el
 servidor desaparece, el vigilante del Mac restaura el estado al caducar el
 permiso. Un Mac que ya tuviera desactivadas las copias automáticas sigue así.
 
-La cadena nocturna espera cada 5 segundos mientras Time Machine copia, sin
+La cadena nocturna espera cada 30 segundos mientras Time Machine copia, sin
 llamar a stopbackup ni desmontar el destino durante la copia. Cuando está
 inactivo, desactiva temporalmente nuevas copias automáticas, comprueba de nuevo
 que no haya una copia en curso y solo entonces cierra la imagen y la conexión.
