@@ -86,7 +86,8 @@ class CoordinationTests(unittest.TestCase):
         dropin = (ROOT/'config/systemd/fumetaos-nightly.service.d/90-time-machine.conf').read_text()
         self.assertIn('ExecStartPre=', dropin)
         self.assertIn('ExecStopPost=', dropin)
-        self.assertNotIn('ExecStartPre=/', dropin)
+        self.assertIn('fumetaos-nightly-time-machine chain', dropin)
+        self.assertIn('fumetaos-nightly-time-machine chain-resume', dropin)
 
 class MacRecoveryTests(unittest.TestCase):
     def test_restore_previous_automatic_state(self):

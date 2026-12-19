@@ -3,7 +3,7 @@ set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 STATE=/var/db/fumetaos-time-machine-pause
 LOCK=/var/run/fumetaos-time-machine.lock
-LEASE=180
+LEASE=1800
 [ "$#" -eq 1 ] || exit 64
 case "$1" in pause|renew|resume|watchdog|--check) ;; *) exit 64 ;; esac
 # mkdir is atomic on macOS; do not allow overlapping watchdog and remote actions.
@@ -50,6 +50,31 @@ watchdog)
   read -r enabled deadline <"$STATE"
   [[ "$deadline" =~ ^[0-9]+$ ]] || exit 1
   if [ "$(date +%s)" -ge "$deadline" ]; then resume; fi
+ fi
+ # Bounded AC-only sleep protection during a backup and its close-out window.
+ # No display assertion, no power-setting changes, no indefinite process.
+ if [ -x /usr/bin/pmset ] && /usr/bin/pmset -g batt | /usr/bin/grep -q "AC Power"; then
+  awake=/var/db/fumetaos-time-machine-active
+  [ ! -L "$awake" ] || exit 1
+  now=$(date +%s)
+  if [ -f "$STATE" ] || /usr/bin/tmutil status | /usr/bin/grep -Eq 'Running = 1;'; then
+   umask 077; printf '%s\n' "$now" >"$awake"
+  fi
+  if [ -f "$awake" ]; then
+   read -r last <"$awake"
+   if [[ "$last" =~ ^[0-9]+$ ]] && [ "$((now-last))" -ge 0 ] && [ "$((now-last))" -le 120 ]; then
+    refresh="$awake.refresh"
+    [ ! -L "$refresh" ] || exit 1
+    last_refresh=0
+    if [ -f "$refresh" ]; then read -r last_refresh <"$refresh"; fi
+    if [[ ! "$last_refresh" =~ ^[0-9]+$ ]] || [ "$((now-last_refresh))" -lt 0 ] || [ "$((now-last_refresh))" -ge 30 ]; then
+     umask 077; printf '%s\n' "$now" >"$refresh"
+     /usr/bin/caffeinate -ims -t 90 </dev/null >/dev/null 2>&1 &
+    fi
+   else
+    rm -f "$awake" "$awake.refresh"
+   fi
+  fi
  fi ;;
 pause)
  if [ ! -f "$STATE" ]; then

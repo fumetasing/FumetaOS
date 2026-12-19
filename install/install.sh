@@ -133,6 +133,7 @@ simular() {
 }
 
 configurar_needrestart() {
+ python3 -B "$PACKAGE/install/smb-upgrade-policy.py" "$PACKAGE" || return 20
 	local origen="$PACKAGE/config/needrestart/99-fumetaos-nightly.conf"
 
 	if ! command -v needrestart >/dev/null 2>&1; then

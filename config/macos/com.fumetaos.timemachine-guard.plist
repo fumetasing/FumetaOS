@@ -3,5 +3,7 @@
 <plist version="1.0"><dict>
 <key>Label</key><string>com.fumetaos.timemachine-guard</string>
 <key>ProgramArguments</key><array><string>/usr/local/libexec/fumetaos-time-machine-guard</string><string>watchdog</string></array>
-<key>StartInterval</key><integer>30</integer><key>RunAtLoad</key><true/>
+<key>StartInterval</key><integer>5</integer><key>RunAtLoad</key><true/>
+<key>ThrottleInterval</key><integer>5</integer>
+<key>AbandonProcessGroup</key><true/>
 </dict></plist>

@@ -48,7 +48,7 @@ Zona horaria: Europe/Madrid.
 - Prueba SMART larga los lunes, después de la verificación cifrada, en el HDD
   Datos y el SSD Sistema. Se ejecuta en segundo plano y los discos siguen
   accesibles durante la prueba. Consulta la [guía de SMART](docs/SMART-AL-FINAL-DE-LA-CADENA.md).
-- Los informes programados de Telegram se envían a las 07:15 y a las 21:45
+- Los informes programados de Telegram se envían a las 06:45 y a las 20:45
   mediante un ajuste local del temporizador. Los informes programados consultan el
   estado SMART en directo y pueden despertar los tres discos. El informe manual
   respeta el reposo y muestra el último resultado nocturno de los discos dormidos. En este
@@ -149,13 +149,13 @@ MIT, según la declaración del proyecto. Conservar los avisos de licencia de la
 dependencias y de cualquier componente reconstruido por separado.
 
 
-La versión 2.4.89 parte de 2.4.74 con correcciones seleccionadas de permisos, firewall IPv6, histórico, arranque de protección Docker, consulta de VM y SMART corto del WD USB los lunes. Las aplicaciones Docker siguen actualizándose manualmente y los informes completos mantienen las 07:15 y 21:45.
+La versión 2.4.89 parte de 2.4.74 con correcciones seleccionadas de permisos, firewall IPv6, histórico, arranque de protección Docker, consulta de VM y SMART corto del WD USB los lunes. Las aplicaciones Docker siguen actualizándose manualmente y los informes completos mantienen las 06:45 y 20:45.
 
-Las copias de Time Capsule y espejo a Data WD intentan pausar Time Machine con espera de 120 segundos. Con `pause_required: false`, un Mac inaccesible permite continuar esos espejos independientes con baja prioridad; si responde pero falla la pausa, se informa del error. Una pausa adquirida se renueva cada 30 segundos y el Mac recupera su estado al caducar (180 segundos). El [instalador del Mac y sus comprobaciones](docs/TIME-MACHINE-MAC.md) forman parte del proyecto.
+La cadena nocturna cierra Time Machine antes de empezar y mantiene una sola pausa renovable hasta finalizar, también si termina con errores. Si no se confirma la pausa del Mac, la cadena no comienza; la espera está acotada a 120 segundos por defecto. El estado automático anterior se restaura al final. La pausa se renueva cada 5 segundos y el Mac recupera su estado al caducar (1800 segundos (30 minutos)) si desaparece el servidor. Fuera de la cadena, las copias independientes conservan su política `pause_required: false` y prioridad baja si el Mac no responde. El [instalador del Mac y sus comprobaciones](docs/TIME-MACHINE-MAC.md) forman parte del proyecto.
 
 ### Informes diarios resumidos
 
-A las 07:15 y 21:45 se ejecutan las comprobaciones completas existentes, incluido SMART, junto con el estado de la cadena nocturna y las unidades fallidas. Solo se envía `🟢 Server Status` si todas terminan correctamente y sin avisos. Los errores, consultas incompletas o actualizaciones pendientes envían el informe completo. Los informes largos se dividen en mensajes consecutivos. No añade horarios ni otro monitor. `fumetaos report` envía siempre el informe completo a Telegram; el resumen solo se utiliza en el servicio programado.
+A las 06:45 y 20:45 se ejecutan las comprobaciones completas existentes, incluido SMART, junto con el estado de la cadena nocturna y las unidades fallidas. Solo se envía `🟢 Server Status` si todas terminan correctamente y sin avisos. Los errores, consultas incompletas o actualizaciones pendientes envían el informe completo. Los informes largos se dividen en mensajes consecutivos. No añade horarios ni otro monitor. `fumetaos report` envía siempre el informe completo a Telegram; el resumen solo se utiliza en el servicio programado.
 
 ### Instalación protegida y red
 

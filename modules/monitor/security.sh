@@ -66,4 +66,9 @@ else
 	elevar_error 20
 fi
 
+if [ -e /var/lib/fumetaos/smb-restart-pending ]; then
+ echo "🟡 Samba: actualizaciones instaladas; reinicio seguro pendiente de Time Machine"
+ elevar_error 10
+fi
+
 exit "$ERROR"

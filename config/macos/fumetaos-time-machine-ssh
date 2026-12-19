@@ -9,5 +9,6 @@ case "$original" in
 'fumetaos-tm pause' | '/usr/local/libexec/fumetaos-time-machine-ssh pause') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-guard pause ;;
 'fumetaos-tm renew' | '/usr/local/libexec/fumetaos-time-machine-ssh renew') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-guard renew ;;
 'fumetaos-tm resume' | '/usr/local/libexec/fumetaos-time-machine-ssh resume') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-guard resume ;;
+'fumetaos-tm prepare-smb-restart' | '/usr/local/libexec/fumetaos-time-machine-ssh prepare-smb-restart') exec /usr/bin/sudo -n /usr/local/libexec/fumetaos-time-machine-maintenance prepare ;;
 *) echo 'Esta clave solo permite coordinar Time Machine' >&2; exit 64 ;;
 esac

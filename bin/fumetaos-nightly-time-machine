@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 """Pausa opcional de Time Machine con Wake-on-LAN y espera acotada."""
+import contextlib
+import fcntl
 import ipaddress
 import json
 from pathlib import Path
@@ -103,14 +105,152 @@ def stop_copy(process):
 def remote(config, action):
     try:
         return subprocess.run(ssh_command(config) + ['/usr/local/libexec/fumetaos-time-machine-ssh ' + action],
-                              timeout=75 if action == 'pause' else 15).returncode
+                              timeout=150 if action == 'prepare-smb-restart' else (75 if action == 'pause' else 15)).returncode
     except (OSError, subprocess.TimeoutExpired):
         return 1
+
+
+CHAIN_STATE = Path('/run/fumetaos-time-machine-chain.json')
+CHAIN_LOCK = Path('/run/fumetaos-time-machine-chain.lock')
+COPY_UNITS = ('fumetaos-backup.service', 'fumetaos-timecapsule-mac-backup.service',
+              'fumetaos-recovery-backup.service', 'fumetaos-mac-backup.service',
+              'fumetaos-recovery-verify.service')
+
+
+def process_start(pid):
+    return (Path('/proc')/str(pid)/'stat').read_text().rsplit(')', 1)[1].split()[19]
+
+
+def read_chain():
+    try:
+        info = CHAIN_STATE.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise ValueError('Estado de coordinación nocturna inseguro')
+    return json.loads(CHAIN_STATE.read_text())
+
+
+def chain_active():
+    state = read_chain()
+    if state is None:
+        return False
+    try:
+        return process_start(int(state['pid'])) == state['start']
+    except (OSError, KeyError, ValueError, IndexError):
+        return False
+
+
+@contextlib.contextmanager
+def chain_session():
+    with CHAIN_LOCK.open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if read_chain() is not None:
+            if chain_active():
+                raise ValueError('Ya existe una pausa nocturna activa')
+            CHAIN_STATE.unlink()
+        fd = os.open(CHAIN_STATE, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, 'w') as stream:
+            json.dump({'pid': os.getpid(), 'start': process_start(os.getpid())}, stream)
+        try:
+            yield
+        finally:
+            CHAIN_STATE.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def lease_session():
+    if chain_active():
+        yield
+    else:
+        with CHAIN_LOCK.open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield
+
+
+def stop_chain_copies():
+    # These are dedicated FumetaOS copy jobs. Never kill APT mid-transaction.
+    subprocess.run(['/usr/bin/systemctl', 'stop', *COPY_UNITS], timeout=75, check=True)
+
+
+def whole_chain(config, command=('/opt/fumetaos/bin/fumetaos-nightly',), cleanup=stop_chain_copies):
+    process = None
+    result = 20
+    def interrupted(signum, frame):
+        raise InterruptedError('Cadena nocturna interrumpida')
+    with chain_session():
+        previous = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGTERM, signal.SIGINT)}
+        try:
+            if not wait_for_mac(config):
+                return 20
+            if remote(config, 'prepare-smb-restart') != 0:
+                return 20
+            if remote(config, 'renew') != 0:
+                return 20
+            process = subprocess.Popen(list(command), start_new_session=True)
+            while True:
+                try:
+                    result = process.wait(timeout=5)
+                    break
+                except subprocess.TimeoutExpired:
+                    if remote(config, 'renew') != 0:
+                        print('Se perdió la renovación: se detiene la cadena y sus copias.', file=sys.stderr)
+                        stop_copy(process)
+                        cleanup()
+                        result = 20
+                        break
+        except (InterruptedError, OSError, subprocess.SubprocessError) as error:
+            print('Cadena coordinada: '+str(error), file=sys.stderr)
+            result = 20
+            if process is not None:
+                stop_copy(process)
+                try:
+                    cleanup()
+                except subprocess.SubprocessError as stop_error:
+                    print('No se confirmó la detención de copias: '+str(stop_error), file=sys.stderr)
+        finally:
+            try:
+                if process is not None and process.poll() is None:
+                    stop_copy(process)
+                if remote(config, 'resume') != 0:
+                    print('Reanudación no confirmada; el Mac la recuperará por caducidad.', file=sys.stderr)
+                    result = 20
+            finally:
+                for sig, handler in previous.items():
+                    signal.signal(sig, handler)
+        return result
+
+
+def recover_chain(config):
+    # ExecStopPost also runs if systemd kills the wrapper before its finally.
+    if read_chain() is None:
+        return 0
+    if chain_active():
+        print('La pausa pertenece a una cadena aún activa.', file=sys.stderr)
+        return 20
+    try:
+        stop_chain_copies()
+    finally:
+        result = remote(config, 'resume')
+    if result == 0:
+        CHAIN_STATE.unlink(missing_ok=True)
+    return result
 
 
 def guarded(config, unit):
     if unit not in UNITS:
         return 64
+    with lease_session():
+        return guarded_copy(config, unit)
+
+
+def guarded_copy(config, unit):
+    if unit not in UNITS:
+        return 64
+    if chain_active():
+        if remote(config, 'renew') != 0:
+            return 20
+        return subprocess.run([UNITS[unit]]).returncode
     if not wait_for_mac(config):
         if config.get('pause_required', True):
             return 20
@@ -132,7 +272,7 @@ def guarded(config, unit):
         process = subprocess.Popen([UNITS[unit]], start_new_session=True)
         while True:
             try:
-                result = process.wait(timeout=30)
+                result = process.wait(timeout=5)
                 break
             except subprocess.TimeoutExpired:
                 if remote(config, 'renew') != 0:
@@ -154,6 +294,10 @@ def guarded(config, unit):
 
 def main(args=None):
     args = sys.argv[1:] if args is None else args
+    if args == ['chain']:
+        return whole_chain(load_config())
+    if args == ['chain-resume']:
+        return recover_chain(load_config())
     if args == ['--check']:
         load_config()
         print('Configuración Time Machine válida.')

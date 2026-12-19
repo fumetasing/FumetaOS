@@ -1,5 +1,14 @@
 # FumetaOS Changelog
 
+## v2.4.93
+
+- Pausa Time Machine antes de comenzar toda la cadena nocturna y restaura el estado automático anterior al terminar, incluso con errores. Los pasos internos comparten la misma pausa; si no se confirma el cierre del Mac, no comienza la cadena.
+- Renueva la pausa cada 5 segundos; el vigilante del Mac comprueba cada 5 segundos y recupera el estado al caducar tras 30 minutos sin renovación. La restauración normal es inmediata.
+- Difiere los reinicios Samba de las actualizaciones Ubuntu gestionadas hasta cerrar limpiamente la conexión de Time Machine. Avisa si queda un reinicio pendiente; conserva los parches de seguridad y las actualizaciones Docker manuales.
+- Protege el Mac del reposo durante la copia y su cierre cuando está conectado a corriente, sin mantener la pantalla encendida.
+- Informes programados a las 06:45 y 20:45, con el mismo informe condicional y manual completo.
+- Validación real: reinicio coordinado de SMB, reconexión y copia Time Machine de 1,65 GB completada y desmontada correctamente. Pruebas independientes de pausa global con éxito y fallo controlados restauraron Time Machine en ambos casos.
+
 ## v2.4.92
 
 - Convierte los enlaces antiguos del código activo en copias independientes al instalar o actualizar, sin modificar el proyecto ni la configuración privada. Recupera los enlaces si falla la migración.

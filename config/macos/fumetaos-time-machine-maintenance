@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+"""Close only the configured network Time Machine destination before SMB maintenance."""
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import stat
+import subprocess
+import sys
+from urllib.parse import unquote
+
+CONFIG = Path('/usr/local/libexec/fumetaos-time-machine-maintenance.json')
+GUARD = '/usr/local/libexec/fumetaos-time-machine-guard'
+
+
+def run(args, timeout=30):
+    return subprocess.run(args, check=True, capture_output=True, timeout=timeout).stdout
+
+
+def mounts(text, hosts, share):
+    result = []
+    for line in text.splitlines():
+        match = re.fullmatch(r'//([^ ]+) on (.+) \(smbfs,.*\)', line)
+        if not match:
+            continue
+        remote, path = match.groups()
+        host, separator, name = remote.rpartition('@')[2].partition('/')
+        if separator and unquote(host).lower().rstrip('.') in hosts and unquote(name) == share:
+            result.append(path)
+    return result
+
+
+def images_to_close(info, paths):
+    devices = []
+    for image in info.get('images', []):
+        path = image.get('image-path', '')
+        if not any(path.startswith(mount.rstrip('/') + '/') for mount in paths):
+            continue
+        if not path.endswith(('.sparsebundle', '.backupbundle')):
+            raise ValueError('Imagen inesperada en el destino de Time Machine')
+        entities = image.get('system-entities', [])
+        device = entities[0].get('dev-entry', '') if entities else ''
+        if not re.fullmatch(r'/dev/disk[0-9]+', device):
+            raise ValueError('No se pudo identificar el disco virtual')
+        devices.append(device)
+    return devices
+
+
+def prepare(config):
+    hosts = {h.lower().rstrip('.') for h in config['server_hosts']}
+    share = config['share']
+    run([GUARD, 'pause'], 75)
+    try:
+        paths = mounts(run(['/sbin/mount']).decode(), hosts, share)
+        info = plistlib.loads(run(['/usr/bin/hdiutil', 'info', '-plist']))
+        for device in images_to_close(info, paths):
+            run([GUARD, 'renew'])
+            # Never force-detach: a busy image must defer the server restart.
+            run(['/usr/bin/hdiutil', 'detach', device], 45)
+        for path in paths:
+            run([GUARD, 'renew'])
+            run(['/usr/sbin/diskutil', 'unmount', path], 30)
+        remaining = mounts(run(['/sbin/mount']).decode(), hosts, share)
+        if remaining:
+            raise ValueError('El destino de Time Machine sigue conectado')
+        run([GUARD, 'renew'])
+    except BaseException:
+        run([GUARD, 'resume'])
+        raise
+
+
+if __name__ == '__main__':
+    try:
+        if os.geteuid() != 0 or sys.argv[1:] != ['prepare']:
+            raise ValueError('Operación no permitida')
+        info = CONFIG.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError('Configuración insegura')
+        prepare(json.loads(CONFIG.read_text()))
+        print('Time Machine cerrado limpiamente para mantenimiento SMB')
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        print('No se autoriza el reinicio SMB: ' + str(error), file=sys.stderr)
+        sys.exit(20)

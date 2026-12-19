@@ -1,3 +1,4 @@
+import contextlib
 import importlib.util
 import json
 from pathlib import Path
@@ -38,6 +39,10 @@ class NetworkTests(unittest.TestCase):
 
 
 class CoordinationFailureTests(unittest.TestCase):
+    def setUp(self):
+        scoped=patch.dict(G,lease_session=contextlib.nullcontext)
+        scoped.start();self.addCleanup(scoped.stop)
+
     unit='fumetaos-mac-backup.service'
 
     def test_unavailable_mac_never_starts_unsafe_copy(self):

@@ -58,7 +58,7 @@ os.replace(tmp,path)
 '''
 
 
-def install(user, address, keyfile):
+def install(user, address, keyfile, server_name='server', share='Time Machine WD'):
     import json
     account = pwd.getpwnam(user)
     if account.pw_uid == 0:
@@ -76,7 +76,7 @@ def install(user, address, keyfile):
         trusted_directory(path)
     rule = (f'{user} ALL=(root) NOPASSWD: ' + ', '.join(
         '/usr/local/libexec/fumetaos-time-machine-guard ' + action
-        for action in ('pause', 'renew', 'resume', '--check')) + '\n').encode()
+        for action in ('pause', 'renew', 'resume', '--check')) + ', /usr/local/libexec/fumetaos-time-machine-maintenance prepare\n').encode()
     plistlib.loads((SOURCE/PLIST.name).read_bytes())
     # Validate sudo syntax before changing the installed rule.
     fd, candidate = tempfile.mkstemp(prefix='.fumetaos-', dir=RULE.parent)
@@ -87,7 +87,13 @@ def install(user, address, keyfile):
         subprocess.run(['/usr/sbin/visudo', '-c', '-f', candidate], check=True)
     finally:
         os.unlink(candidate)
+    if not re.fullmatch(r'[a-zA-Z0-9-]+', server_name) or not share or '/' in share or '\n' in share:
+        raise ValueError('Nombre de servidor o recurso inválido')
+    maintenance = json.dumps({'server_hosts': [address, server_name, server_name+'.local',
+                                              server_name+'._smb._tcp.local'], 'share': share}).encode()
     destinations = {
+        LIBEXEC/'fumetaos-time-machine-maintenance': ((SOURCE/'fumetaos-time-machine-maintenance').read_bytes(), 0o755),
+        LIBEXEC/'fumetaos-time-machine-maintenance.json': (maintenance, 0o644),
         LIBEXEC/'fumetaos-time-machine-guard': ((SOURCE/'fumetaos-time-machine-guard').read_bytes(), 0o755),
         LIBEXEC/'fumetaos-time-machine-ssh': ((SOURCE/'fumetaos-time-machine-ssh').read_bytes(), 0o755),
         PLIST: ((SOURCE/PLIST.name).read_bytes(), 0o644),
@@ -131,6 +137,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mac-user', required=True)
     parser.add_argument('--server-address', required=True)
+    parser.add_argument('--server-name', default='server')
+    parser.add_argument('--share', default='Time Machine WD')
     parser.add_argument('--public-key', type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -138,7 +146,7 @@ if __name__ == '__main__':
             raise ValueError('Ejecutar con administrador en macOS')
         if not re.fullmatch(r'[a-z_][a-z0-9_-]*', args.mac_user):
             raise ValueError('Usuario inválido')
-        install(args.mac_user, args.server_address, args.public_key)
+        install(args.mac_user, args.server_address, args.public_key, args.server_name, args.share)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
         sys.exit(20)

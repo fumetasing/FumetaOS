@@ -30,7 +30,7 @@ Comprueba después en el Mac:
 launchctl print system/com.fumetaos.timemachine-guard
 ```
 
-El vigilante se ejecuta cada 30 segundos y normalmente figura como `not running`
+El vigilante se ejecuta cada 5 segundos y normalmente figura como `not running`
 entre ejecuciones. Desde el servidor, con la identidad y usuario de la
 configuración privada, la orden remota
 `/usr/local/libexec/fumetaos-time-machine-ssh check` debe funcionar; `id` debe
@@ -54,6 +54,48 @@ modificado por otros. El ejemplo público no contiene credenciales.
 - Si el Mac responde pero falla la pausa, se conserva el error en ambos modos.
   No se oculta un coordinador mal instalado como si el portátil estuviera fuera.
 
-Cuando la pausa se consigue, el servidor la renueva cada 30 segundos. Si pierde
+Cuando la pausa se consigue, el servidor la renueva cada 5 segundos. Si pierde
 la renovación, detiene la copia. El Mac recupera el estado automático anterior
-al caducar el permiso de 180 segundos, comprobado por el vigilante cada 30.
+al caducar el permiso de 1800 segundos (30 minutos), comprobado por el vigilante cada 5 segundos.
+
+### Reinicios de Samba y reposo durante la copia
+
+Las actualizaciones gestionadas por `fumetaos-system-upgrade` difieren los
+reinicios de Samba mediante una política APT limitada a esa ejecución. Los
+parches se instalan; el reinicio pendiente queda visible en el informe hasta
+poder cerrar limpiamente el destino de Time Machine en el Mac. No se fuerza
+ningún desmontaje ni se bloquean las actualizaciones de otros servicios.
+La instalación se detiene si existe una `policy-rc.d` ajena, para no sustituir
+una política administrativa sin revisarla.
+
+El instalador del Mac admite `--server-name` y `--share` para identificar solo
+ese destino. La operación SSH fija `prepare-smb-restart` pausa Time Machine,
+cierra su imagen y desmonta exclusivamente su recurso SMB; mantiene la pausa
+con caducidad hasta que el servidor termina y solicita `resume`.
+
+El vigilante existente añade una protección de reposo de 90 segundos,
+renovada mientras hay copia o permiso de mantenimiento y durante un breve
+margen de cierre. Solo actúa con corriente, no mantiene la pantalla encendida
+ni cambia la configuración de energía. No evita cortes físicos, pérdidas de
+Wi-Fi ni garantiza vencer el reposo por cerrar la tapa. Las actualizaciones
+manuales ajenas a esta cadena deben coordinarse antes de reiniciar Samba.
+
+### Pausa de toda la cadena nocturna
+
+Con configuración del Mac instalada, el servicio nocturno utiliza una única
+pausa renovable: cierra limpiamente Time Machine antes del primer paso y
+restaura su estado automático original al acabar, incluso si un paso falla.
+Si no se confirma la pausa, no comienza la cadena. La espera sigue acotada
+por la configuración privada; no se convierte en una espera indefinida.
+
+El coordinador renueva cada 5 segundos el permiso de 1800 segundos (30 minutos) del Mac.
+Las copias internas solo renuevan ese permiso; no lo liberan. Un reinicio
+Samba dentro de la cadena tampoco reactiva Time Machine. Fuera de la cadena
+se conserva la coordinación independiente de cada copia o reinicio SMB.
+
+El cierre normal, un resultado fallido y una interrupción intentan restaurar
+el estado previo. `ExecStopPost` recupera una sesión abandonada y detiene las
+copias dedicadas; no mata APT a mitad de una actualización. Ante pérdida de
+renovación se interrumpe la orquestación y se detienen sus copias. Si el
+servidor desaparece, el vigilante del Mac restaura el estado al caducar el
+permiso. Un Mac que ya tuviera desactivadas las copias automáticas sigue así.

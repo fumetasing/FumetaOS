@@ -56,6 +56,10 @@ exec 9>"$LOCK_FILE"
 flock -n 9 ||
 	mostrar_error "Ya hay una actualización del sistema en curso"
 
+# Fail closed before APT if the matching restart policy was not deployed.
+[ -f /usr/sbin/policy-rc.d ] && grep -q FUMETAOS_MANAGED_UPGRADE /usr/sbin/policy-rc.d ||
+ mostrar_error "Falta la protección de reinicio SMB"
+export FUMETAOS_MANAGED_UPGRADE=1
 export DEBIAN_FRONTEND=noninteractive
 
 APT_OPTIONS=(
@@ -93,6 +97,9 @@ apt "${APT_OPTIONS[@]}" \
 	--yes \
 	autoremove \
 	--purge
+
+CURRENT_STEP="Reinicio SMB coordinado con Time Machine"
+/usr/bin/python3 -B /opt/fumetaos/core/smb-maintenance.py
 
 if [ -f /var/run/reboot-required ]; then
 	echo
