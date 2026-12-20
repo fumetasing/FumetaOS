@@ -28,6 +28,16 @@ pueden retrasar la actuación. Mantener el servicio y UFW activos. El cambio a
 red host reduce el aislamiento de red del contenedor. No sustituye las reglas
 de acceso del host ni verifica por sí solo accesibilidad desde Internet.
 
+El RPC puede tardar en responder mientras Transmission traslada un archivo
+terminado entre volúmenes. Ante un tiempo de espera RPC (8 s), el controlador
+intenta cerrar inmediatamente UFW y el mapeo UPnP, y vuelve a consultar el
+estado una vez tras apenas 1 s. Solo reabre si la consulta nueva confirma una
+descarga pendiente. Si se recupera, no publica un estado de fallo transitorio;
+si el RPC sigue sin responder, falla la autenticación o no se confirma el
+cierre del firewall, conserva el aviso real. No cambia el sondeo habitual ni
+los parámetros de descarga. Cuando se confirma que no quedan descargas,
+cierra UFW antes de consultar nuevamente UPnP.
+
 La descarga oficial de Ubuntu se completó y se comprobó con SHA-256. Se verificaron
 las asignaciones UPnP TCP/UDP y su retirada con la sesión sin descargas. El ciclo
 completo del controlador se cubre además mediante pruebas simuladas.

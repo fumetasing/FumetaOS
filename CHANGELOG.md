@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## v2.4.96
+
+- El controlador de puertos de Transmission distingue los tiempos de espera RPC transitorios de los errores persistentes. Tras un timeout mantiene el cierre seguro de UFW, intenta retirar UPnP y reconsulta el estado tras un segundo; solo vuelve a abrir si confirma una descarga pendiente.
+- Cierra las reglas TCP/UDP antes de consultar nuevamente UPnP cuando ya no hay descargas. Conserva el sondeo de 15 segundos, el plazo RPC habitual, los ajustes de descarga y la apertura automática; no oculta fallos de autenticación ni del firewall.
+- Validación: 222 pruebas Python en Ubuntu y escenarios Bash correctos. Las 28 pruebas específicas cubren la recuperación, fallo persistente, cierre seguro y continuidad del servicio. Instalación activa verificada sin reiniciar contenedores ni cambiar los parámetros de Transmission.
+
 ## v2.4.95
 
 - El vigilante de Time Machine permanece ejecutándose en segundo plano; launchd lo recupera si termina inesperadamente. Comprueba el estado cada 30 segundos sin mantener el bloqueo entre comprobaciones.

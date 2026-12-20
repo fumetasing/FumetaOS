@@ -22,6 +22,20 @@ def peer_rule():
 
 COMMENT = ['comment', 'FumetaOS Transmission host']
 STATUS = pathlib.Path('/run/fumetaos-transmission-ports/status.json')
+RPC_TIMEOUT = 8
+RPC_RETRY_DELAY = 1
+POLL_INTERVAL = 15
+
+
+class RpcTimeout(RuntimeError):
+    """The local daemon did not respond before the RPC deadline."""
+
+
+class CloseError(RuntimeError):
+    def __init__(self, firewall_error, rpc_error):
+        super().__init__('No se ha confirmado el cierre completo')
+        self.firewall_error = firewall_error
+        self.rpc_error = rpc_error
 
 
 def write_status(ok, planned=False):
@@ -76,7 +90,7 @@ class Controller:
                 headers={'Authorization': self.auth, 'X-Transmission-Session-Id': self.token,
                          'Content-Type': 'application/json'})
             try:
-                with self.opener.open(req, timeout=8) as res:
+                with self.opener.open(req, timeout=RPC_TIMEOUT) as res:
                     value = json.load(res)
                 if value.get('result') != 'success':
                     raise RuntimeError('Transmission rechazó la consulta')
@@ -88,6 +102,12 @@ class Controller:
                 if error.code == 401:
                     self.auth = None
                 raise RuntimeError('No se pudo autenticar la consulta a Transmission') from None
+            except TimeoutError:
+                raise RpcTimeout('Transmission no respondió dentro del plazo RPC') from None
+            except urllib.error.URLError as error:
+                if isinstance(error.reason, TimeoutError):
+                    raise RpcTimeout('Transmission no respondió dentro del plazo RPC') from None
+                raise
         raise RuntimeError('No se pudo obtener la sesión de Transmission')
 
     def set_firewall(self, enabled, force=False):
@@ -116,13 +136,12 @@ class Controller:
         self.firewall = enabled
 
     def apply(self, enabled):
-        if enabled:
-            self.set_firewall(True)
+        # Never wait for another RPC to close UFW once downloads are known to
+        # be finished. The local firewall must be closed even if UPnP stalls.
+        self.set_firewall(enabled)
         session = self.rpc('session-get')
         if bool(session['port-forwarding-enabled']) != enabled:
             self.rpc('session-set', {'port-forwarding-enabled': enabled})
-        if not enabled:
-            self.set_firewall(False)
         if self.last != enabled:
             print('Puertos abiertos: descarga pendiente.' if enabled else
                   'Puertos cerrados: ninguna descarga activa o pendiente.', flush=True)
@@ -130,23 +149,49 @@ class Controller:
 
     def close(self):
         # Firewall first: protect the host even if the RPC is unavailable.
-        errors = []
+        firewall_error = rpc_error = None
         try:
             self.set_firewall(False, force=True)
         except Exception as error:
-            errors.append(error)
+            firewall_error = error
         # Always try UPnP as well, even when a firewall command fails.
         try:
             self.rpc('session-set', {'port-forwarding-enabled': False})
         except Exception as error:
-            errors.append(error)
-        if errors:
-            raise RuntimeError('No se ha confirmado el cierre completo') from errors[0]
+            rpc_error = error
+        if firewall_error or rpc_error:
+            raise CloseError(firewall_error, rpc_error) from (firewall_error or rpc_error)
 
     def step(self):
         result = self.rpc('torrent-get', {'fields': [
             'status', 'leftUntilDone', 'metadataPercentComplete']})
         self.apply(needs_ports(result['torrents']))
+
+    def step_with_retry(self, stopped):
+        """Retry one transient RPC timeout without ever leaving UFW open.
+
+        Transmission can briefly stop answering RPC while moving completed
+        files between filesystems. Fail closed as before, then immediately
+        obtain a fresh torrent state. A persistent timeout, authentication
+        failure or unconfirmed firewall closure remains an actual error.
+        Returns True for a recovered timeout, False for a normal pass, or
+        None if shutdown was requested during the retry delay.
+        """
+        try:
+            self.step()
+            return False
+        except RpcTimeout:
+            try:
+                self.close()
+            except CloseError as error:
+                # Only a transient UPnP RPC timeout may be retried after UFW
+                # has been confirmed closed. Never mask a firewall failure.
+                if error.firewall_error is not None or not isinstance(error.rpc_error, RpcTimeout):
+                    raise
+            if stopped.wait(RPC_RETRY_DELAY):
+                return None
+            self.step()
+            return True
 
 
 def main():
@@ -161,8 +206,12 @@ def main():
     try:
         while not stopped.is_set():
             try:
-                controller.step()
+                recovered = controller.step_with_retry(stopped)
+                if recovered is None:
+                    break
                 write_status(True)
+                if recovered:
+                    print('Respuesta RPC recuperada tras reintento; estado de puertos confirmado.', flush=True)
                 last_error = None
             except Exception as error:
                 try:
@@ -180,7 +229,7 @@ def main():
                         print('Error consultando Transmission; se intenta cerrar el puerto. ' + message,
                               flush=True)
                 last_error = message
-            stopped.wait(15)
+            stopped.wait(POLL_INTERVAL)
     finally:
         controller.close()
 
