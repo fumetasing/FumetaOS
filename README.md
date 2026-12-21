@@ -48,8 +48,7 @@ Zona horaria: Europe/Madrid.
 - Prueba SMART larga los lunes, después de la verificación cifrada, en el HDD
   Datos y el SSD Sistema. Se ejecuta en segundo plano y los discos siguen
   accesibles durante la prueba. Consulta la [guía de SMART](docs/SMART-AL-FINAL-DE-LA-CADENA.md).
-- Los informes completos de Telegram se envían diariamente a las 09:00 y 20:45. Cada informe programado consulta el
-  estado SMART en directo y pueden despertar los tres discos. El informe manual
+- Los informes completos de Telegram se solicitan manualmente con `fumetaos report`. El informe manual
   respeta el reposo y muestra el último resultado nocturno de los discos dormidos. En este
   servidor, el sondeo periódico de Ubuntu con `smartd` omite los discos en reposo.
 - La sección Discos muestra Data WD, Time Machine WD y Time Capsule SMB. Con la
@@ -154,7 +153,7 @@ La cadena nocturna espera, comprobando cada 30 segundos, a que termine cualquier
 
 ### Informe diario y avisos de incidencias
 
-A las 09:00 y 20:45 se envía siempre el informe completo, incluso si todo está correcto. `fumetaos report` sigue enviando el informe completo manualmente. El vigilante existente comprueba los servicios, recursos, seguridad, aplicaciones, cadena nocturna y unidades fallidas cada cinco minutos y avisa de incidencias nuevas o persistentes; las actualizaciones se comprueban cada hora. Los avisos no ejecutan el informe completo ni fuerzan SMART de discos dormidos. Los informes que superen el límite de Telegram se dividen sin omitir contenido.
+No se envían informes programados. `fumetaos report` envía el informe completo bajo demanda. El vigilante existente comprueba los servicios, recursos, seguridad, aplicaciones, cadena nocturna y unidades fallidas cada cinco minutos y avisa de incidencias nuevas o persistentes; las actualizaciones se comprueban cada hora. Los avisos no ejecutan el informe completo ni fuerzan SMART de discos dormidos. Los informes que superen el límite de Telegram se dividen sin omitir contenido.
 
 ### Instalación protegida y red
 

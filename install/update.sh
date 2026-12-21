@@ -16,7 +16,6 @@ FUMETAOS_TIMERS="
 fumetaos-watch.timer
 fumetaos-history.timer
 fumetaos-history-clean.timer
-fumetaos-report.timer
 fumetaos-nightly.timer
 fumetaos-timecapsule-watch.timer
 "
@@ -271,6 +270,9 @@ actualizar() {
 	systemctl disable --now fumetaos-docker-clean.timer 2>/dev/null || true
 	rm -f /etc/systemd/system/fumetaos-docker-clean.timer
 	systemctl daemon-reload
+
+	# Los informes completos se reservan al comando manual.
+	systemctl disable --now fumetaos-report.timer || exit 20
 
 	for TIMER in $FUMETAOS_TIMERS; do
 		systemctl enable "$TIMER"

@@ -17,7 +17,6 @@ FUMETAOS_TIMERS="
 fumetaos-watch.timer
 fumetaos-history.timer
 fumetaos-history-clean.timer
-fumetaos-report.timer
 fumetaos-nightly.timer
 fumetaos-timecapsule-watch.timer
 "
@@ -314,6 +313,9 @@ instalar() {
 
 	echo
 	echo "⏱️ Activando timers"
+
+	# Los informes completos se reservan al comando manual.
+	systemctl disable --now fumetaos-report.timer || exit 20
 
 	for TIMER in $FUMETAOS_TIMERS; do
 		systemctl enable "$TIMER"

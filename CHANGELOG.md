@@ -1,5 +1,12 @@
 # FumetaOS Changelog
 
+## 2.4.98 — 2026-12-21
+
+- Desactivados los informes programados de Telegram; el informe completo sigue disponible mediante `fumetaos report`.
+- El monitor de incidencias mantiene sus comprobaciones cada cinco minutos y las actualizaciones cada hora, sin mensajes repetidos.
+- Instalador, actualizador y comprobaciones de temporizadores respetan la política de informes manuales.
+
+
 ## 2.4.97 — 2026-12-21
 
 - Informes completos de Telegram a las 09:00 y 20:45, también cuando todo está correcto.

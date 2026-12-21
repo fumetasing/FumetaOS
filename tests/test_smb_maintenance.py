@@ -118,10 +118,13 @@ class PolicyTests(unittest.TestCase):
  def test_needrestart_scope(self):
   code=r'''our %nrconf;do $ARGV[0];die $@ if $@;my @m=grep {'smbd.service'=~$_} keys %{$nrconf{override_rc}};die 'scope' unless @m==1 && $nrconf{override_rc}->{$m[0]}==0;'''
   subprocess.run(['perl','-e',code,str(ROOT/'config/needrestart/99-fumetaos-nightly.conf')],env=dict(os.environ,FUMETAOS_MANAGED_UPGRADE='1'),check=True)
- def test_timer_has_exact_requested_schedules(self):
-  timer=(ROOT/'services/fumetaos-report.timer').read_text()
-  self.assertIn('09:00:00 Europe/Madrid',timer); self.assertIn('20:45:00 Europe/Madrid',timer); self.assertNotIn('06:45:00 Europe/Madrid',timer)
-  self.assertEqual(timer.count('OnCalendar='),2)
+ def test_reports_are_manual_and_watch_is_enabled(self):
+  for rel in ('core/services.conf','install/install.sh','install/update.sh'):
+   script=(ROOT/rel).read_text()
+   self.assertNotIn('\nfumetaos-report.timer\n',script)
+   self.assertIn('\nfumetaos-watch.timer\n',script)
+   if rel.startswith('install/'):
+    self.assertIn('systemctl disable --now fumetaos-report.timer',script)
   service=(ROOT/'services/fumetaos-report.service').read_text()
   self.assertIn('ExecStart=/opt/fumetaos/bin/fumetaos-report\n',service)
 
