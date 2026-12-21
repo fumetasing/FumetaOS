@@ -150,4 +150,5 @@ if [ ! -b "$WD_USB_DEVICE" ]; then
 fi
 source /opt/fumetaos/bin/fumetaos-smart-short-test
 smart_short_devices "$WD_USB_DEVICE" || fallar "USB WD: prueba SMART corta fallida tras las largas internas"
+smart_short_wd_counters || fallar "USB WD: no se pudieron comprobar los contadores SMART nocturnos"
 echo "✅ Pruebas SMART largas internas y corta USB terminadas correctamente"

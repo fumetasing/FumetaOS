@@ -8,6 +8,10 @@ spec.loader.exec_module(watch)
 
 
 class ResourceWatchTests(unittest.TestCase):
+    def test_wd_is_only_queried_during_nightly_smart(self):
+        self.assertEqual(watch.smart_devices('/dev/sdb', '/dev/sda'), ('/dev/sdb', '/dev/sda'))
+        self.assertEqual(watch.smart_devices('/dev/sdb', '/dev/sda', True), (watch.WD_USB,))
+
     def test_requested_thresholds(self):
         self.assertEqual([watch.disk_level(x) for x in (89, 90, 92, 93, 94, 100)],
                          ['ok', 'warning', 'warning', 'orange', 'error', 'error'])

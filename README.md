@@ -50,7 +50,7 @@ Zona horaria: Europe/Madrid.
   accesibles durante la prueba. Consulta la [guía de SMART](docs/SMART-AL-FINAL-DE-LA-CADENA.md).
 - Los informes completos de Telegram se solicitan manualmente con `fumetaos report`. El informe manual
   respeta el reposo y muestra el último resultado nocturno de los discos dormidos. En este
-  servidor, el sondeo periódico de Ubuntu con `smartd` omite los discos en reposo.
+  servidor, el sondeo periódico de Ubuntu con `smartd` omite los HDD SATA en reposo y excluye el WD USB. Los contadores SMART del WD se consultan en la prueba nocturna.
 - La sección Discos muestra Data WD, Time Machine WD y Time Capsule SMB. Con la
   configuración predeterminada, los discos aparecen en amarillo del 90 al 92 %,
   en naranja al 93 % y en rojo por encima del 93 %. Si falla
@@ -153,7 +153,7 @@ La cadena nocturna espera, comprobando cada 30 segundos, a que termine cualquier
 
 ### Informe diario y avisos de incidencias
 
-No se envían informes programados. `fumetaos report` envía el informe completo bajo demanda. El vigilante existente comprueba los servicios, recursos, seguridad, aplicaciones, cadena nocturna y unidades fallidas cada cinco minutos y avisa de incidencias nuevas o persistentes; las actualizaciones se comprueban cada hora. Los avisos no ejecutan el informe completo ni fuerzan SMART de discos dormidos. Los informes que superen el límite de Telegram se dividen sin omitir contenido.
+No se envían informes programados. `fumetaos report` envía el informe completo bajo demanda. El vigilante existente comprueba los servicios, recursos, seguridad, aplicaciones, cadena nocturna y unidades fallidas cada cinco minutos y avisa de incidencias nuevas o persistentes; las actualizaciones se comprueban cada hora. Los avisos no ejecutan el informe completo ni fuerzan SMART de discos dormidos. El vigilante de Time Capsule comprueba la conexión TCP y los montajes reales de CasaOS y Jellyfin sin leer archivos; ante una anomalía confirma la lectura y conserva la recuperación automática. Los informes que superen el límite de Telegram se dividen sin omitir contenido.
 
 ### Instalación protegida y red
 

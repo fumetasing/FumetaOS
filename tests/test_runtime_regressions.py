@@ -99,7 +99,7 @@ printf '%s\\n' '{"ok":true}'
                 result = self.telegram(body)
                 self.assertNotEqual(result.returncode, 0)
 
-    def long_test(self, status, max_wait=43200, usb_result=0):
+    def long_test(self, status, max_wait=43200, usb_result=0, counters_result=0):
         self.stub('smartctl', 'exit 99\n')
         reply = ('return 1' if status is None else
                  f"echo 'Self-test execution status: ({status}) test result'")
@@ -127,7 +127,7 @@ smartctl_cmd() {{
 '''
         return self.run_script('bin/fumetaos-smart-test', {
             'source /opt/fumetaos/core/common.sh': stub,
-            'source /opt/fumetaos/bin/fumetaos-smart-short-test': 'smart_short_devices() { return '+str(usb_result)+'; }',
+            'source /opt/fumetaos/bin/fumetaos-smart-short-test': 'smart_short_devices() { return '+str(usb_result)+'; }; smart_short_wd_counters() { return '+str(counters_result)+'; }',
             'if [ ! -b "$WD_USB_DEVICE" ]; then': 'if false; then',
             'TELEGRAM_NOTIFY="/opt/fumetaos/bin/telegram-notify"': 'TELEGRAM_NOTIFY=""',
             'MAX_WAIT_SECONDS=43200': f'MAX_WAIT_SECONDS={max_wait}',
@@ -148,6 +148,11 @@ smartctl_cmd() {{
     def test_long_smart_accepts_completed_ssd(self):
         result = self.long_test(0)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_long_smart_rejects_failed_wd_counters(self):
+        result = self.long_test(0, counters_result=20)
+        self.assertEqual(result.returncode, 20, result.stdout + result.stderr)
+        self.assertIn('no se pudieron comprobar los contadores SMART', result.stdout)
 
     def test_long_smart_rejects_failed_usb_after_internal_success(self):
         result = self.long_test(0, usb_result=20)

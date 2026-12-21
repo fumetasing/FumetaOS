@@ -1,5 +1,12 @@
 # FumetaOS Changelog
 
+## 2.4.99 — 2026-12-21
+
+- Las consultas SMART del WD USB se reservan a la prueba corta nocturna, también los lunes tras las pruebas largas internas; se conservan los contadores de errores.
+- El monitor de recursos sigue vigilando los discos SATA internos sin despertar los que están en standby. La configuración local de smartd excluye el WD USB.
+- Time Capsule verifica la conexión TCP y los montajes reales de CasaOS y Jellyfin sin leer archivos periódicamente; conserva las pruebas reales y la recuperación ante una anomalía.
+
+
 ## 2.4.98 — 2026-12-21
 
 - Desactivados los informes programados de Telegram; el informe completo sigue disponible mediante `fumetaos report`.

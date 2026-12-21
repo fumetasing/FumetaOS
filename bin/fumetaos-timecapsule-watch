@@ -18,6 +18,26 @@ esta_publicado() {
 	findmnt -rn -M "$CASAOS_MOUNT" >/dev/null 2>&1
 }
 
+# Inspect kernel mount tables and TCP only; do not touch the share while idle.
+validar_conexion() {
+    local origen publicado host pid interno
+    origen="$(findmnt -k -C -rn -M "$TIMECAPSULE_MOUNT" -o SOURCE,FSTYPE,MAJ:MIN)" || return 1
+    publicado="$(findmnt -k -C -rn -M "$CASAOS_MOUNT" -o SOURCE,FSTYPE,MAJ:MIN)" || return 1
+    [[ "$origen" == "$publicado" && "$origen" == *" cifs "* ]] || return 1
+    host="${origen%% *}"
+    [[ "$host" == //192.168.1.2/Data ]] || return 1
+    timeout 5 bash -c 'exec 3<>/dev/tcp/192.168.1.2/445' || return 1
+    [[ -n "$(ss -Htn state established dst 192.168.1.2:445)" ]] || return 1
+    # Compare the actual mount inside Jellyfin, not just its Compose declaration.
+    pid="$(docker inspect --format '{{.State.Pid}}' jellyfin 2>/dev/null)" || return 1
+    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+    if [ "$pid" -gt 0 ]; then
+        interno="$(findmnt -C -N "$pid" -rn -M /TimeCapsule -o SOURCE,FSTYPE,MAJ:MIN)" || return 1
+        [[ "$interno" == "$origen" ]] || return 1
+    fi
+    echo "✅ Conexión SMB y montajes comprobados sin leer archivos"
+}
+
 archivo_de_prueba() {
 	local archivo
 
@@ -154,12 +174,23 @@ comprobar() {
 }
 
 recuperar() {
-	if validar_lectura; then
+	if validar_conexion; then
 		echo "ℹ️ Time Capsule está disponible; no se requiere recuperación"
 		return 0
 	fi
 
-	echo "⚠️ SMB está montado pero no responde; iniciando recuperación"
+    # A failed passive check is not sufficient to restart SMB or Jellyfin.
+    # Perform the original real probe only on suspicion of a problem.
+    if validar_lectura; then
+        if validar_jellyfin; then
+            echo "ℹ️ Lectura real correcta; se conserva la conexión"
+            return 0
+        fi
+        echo "⚠️ SMB responde pero Jellyfin no puede leer; recuperando Jellyfin"
+        reiniciar_jellyfin && validar_jellyfin || return 20
+        return 0
+    fi
+    echo "⚠️ SMB no responde; iniciando recuperación"
 
 	if ! recuperar_smb; then
 		echo "❌ No se pudo recuperar SMB"
@@ -180,7 +211,7 @@ recuperar_y_avisar() {
 	if registro="$(recuperar 2>&1)"; then
 		printf '%s\n' "$registro"
 		if [ -e "$aviso" ]; then
-			if printf '🟢 Time Capsule: servicio recuperado\n\n✅ Lectura SMB verificada desde CasaOS.\n' |
+			if printf '🟢 Time Capsule: servicio recuperado\n\n✅ Conexión SMB y montaje verificados desde CasaOS.\n' |
 				timeout 20 /opt/fumetaos/bin/telegram-notify; then
 				rm -f -- "$aviso"
 			else
@@ -204,6 +235,9 @@ recuperar_y_avisar() {
 }
 
 case "${1:-}" in
+probe)
+	validar_conexion
+	;;
 check)
 	comprobar
 	;;
@@ -212,6 +246,7 @@ recover)
 	;;
 *)
 	echo "Uso:"
+	echo "fumetaos-timecapsule-watch probe"
 	echo "fumetaos-timecapsule-watch check"
 	echo "fumetaos-timecapsule-watch recover"
 	exit 20

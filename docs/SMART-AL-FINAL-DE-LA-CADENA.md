@@ -5,7 +5,7 @@ Las pruebas SMART se inician al terminar las copias, la actualización de Ubuntu
 - Corta, de martes a domingo, en el HDD Datos, el SSD Sistema y el USB WD cuando está conectado.
 - Larga, los lunes, en el HDD Datos y el SSD Sistema. Se ejecuta en segundo plano y los discos siguen accesibles. El uso del disco puede ralentizar la prueba y las transferencias.
 - La cita mensual redundante se ha retirado. No se recuperan pruebas largas de lunes perdidos.
-- La programación `-s` de smartd se retira de la entrada DEVICESCAN del servidor. smartd continúa vigilando salud, temperaturas y errores.
+- La programación `-s` de smartd se retira de la entrada DEVICESCAN del servidor. smartd continúa vigilando salud, temperaturas y errores de los discos internos. En el servidor con WD Elements USB, se configuran explícitamente solo los dispositivos SATA internos: el puente USB puede informar un estado de energía incorrecto. El vigilante periódico tampoco consulta el WD; su prueba corta, salud y contadores de errores se comprueban diariamente dentro de la cadena nocturna, incluidos los lunes tras las pruebas largas internas.
 - El servicio corto comparte bloqueo con el largo y comprueba que no haya una prueba de disco en curso antes de iniciar nada.
 - La cadena espera la comprobación y registra el fallo si no termina correctamente. Los horarios de Telegram y la verificación cifrada no cambian.
 

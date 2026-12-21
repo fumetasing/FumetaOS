@@ -103,6 +103,13 @@ smart_short_devices() {
 	fi
 }
 
+smart_short_wd_counters() {
+    # The WD is awake during the scheduled short test. Do not query it periodically.
+    [ -n "${WD_USB_DEVICE:-}" ] || return 0
+    runuser -u server -- python3 -B /opt/fumetaos/core/watch-resources.py --wd-only \
+        --ssd "$SSD_DEVICE" --hdd "$HDD_DEVICE"
+}
+
 smart_short_main() {
 	if [ "$#" -ne 0 ] || [ "$(id -u)" -ne 0 ]; then
 		echo 'Ejecutar sin argumentos como root' >&2
@@ -117,6 +124,9 @@ smart_short_main() {
 		WD_USB_DEVICE=
 	fi
 	smart_short_run || result=$?
+	if [ "$result" -eq 0 ]; then
+		smart_short_wd_counters || result=$?
+	fi
 	if [ "$result" -ne 0 ] && [ -x /opt/fumetaos/bin/telegram-notify ]; then
 		printf '%s\n' '🚨 FumetaOS: falló la prueba SMART corta. Consulta su registro.' |
 			/opt/fumetaos/bin/telegram-notify || true

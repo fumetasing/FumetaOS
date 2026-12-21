@@ -33,6 +33,13 @@ def smart_changes(previous, current):
             if key in previous and value > previous[key]}
 
 
+WD_USB = '/dev/disk/by-id/usb-WD_Elements_25A3_3444475A3245315A-0:0'
+
+
+def smart_devices(ssd, hdd, wd_only=False):
+    return (WD_USB,) if wd_only else tuple(dict.fromkeys((ssd, hdd)))
+
+
 def run(args):
     return subprocess.run(args, capture_output=True, text=True, timeout=20)
 
@@ -51,6 +58,7 @@ def save(path, state):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--wd-only', action='store_true', help='Solo durante la prueba SMART nocturna')
     parser.add_argument('--ssd', required=True)
     parser.add_argument('--hdd', required=True)
     parser.add_argument('--warning', type=int, default=90)
@@ -77,7 +85,7 @@ def main():
                    ('/mnt/data-wd', 'Data WD', '87d65071-48b3-439c-8e8d-4216f3c60d5d'),
                    ('/mnt/time-machine-wd', 'Time Machine WD', '707e3c0f-2728-4381-97f2-800bf12c668d')]
         failures = []
-        for mount, label, uuid in volumes:
+        for mount, label, uuid in ([] if args.wd_only else volumes):
             try:
                 mounted = run(['findmnt', '-n', '-o', 'UUID', '-M', mount])
                 if mounted.returncode or (uuid and mounted.stdout.strip() != uuid):
@@ -93,13 +101,14 @@ def main():
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
                 failures.append(str(error))
         # Global SMART PASSED does not mean historical error counters are zero.
-        for device in dict.fromkeys((args.ssd, args.hdd, '/dev/sdc')):
+        for device in smart_devices(args.ssd, args.hdd, args.wd_only):
             try:
-                result = run(['sudo', '-n', '/usr/sbin/smartctl', '-j', '-n', 'standby', '-i', '-A', device])
+                options = ['-d', 'sat'] if args.wd_only else ['-n', 'standby']
+                result = run(['sudo', '-n', '/usr/sbin/smartctl', '-j', *options, '-i', '-A', device])
                 data = json.loads(result.stdout)
                 # Bits 0-2 mean unsupported command, access or acquisition failure.
                 if result.returncode & 7:
-                    if data.get('power_mode', {}).get('name') in ('STANDBY', 'SLEEP'):
+                    if not args.wd_only and data.get('power_mode', {}).get('name') in ('STANDBY', 'SLEEP'):
                         continue
                     raise RuntimeError('No se pudieron leer contadores SMART: ' + device)
                 identity = data.get('serial_number')
