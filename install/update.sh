@@ -170,6 +170,7 @@ actualizar() {
 	done
 	install -o root -g root -m 644 "$PACKAGE/VERSION" "$BASE/VERSION"
 	python3 -B "$PACKAGE/core/runtime-security.py" --harden "$BASE" || return 20
+	python3 -B "$BASE/core/watch-state-permissions.py" "$BASE" || return 20
 
 	# Copias independientes: /opt/fumetaos/bin puede enlazar a un proyecto editable.
 	for TRUST_PATH in /usr/local /usr/local/libexec /usr/local/libexec/fumetaos; do

@@ -3,7 +3,7 @@ Description=Enviar informes diarios de FumetaOS
 
 
 [Timer]
-OnCalendar=*-*-* 06:45:00 Europe/Madrid
+OnCalendar=*-*-* 09:00:00 Europe/Madrid
 OnCalendar=*-*-* 20:45:00 Europe/Madrid
 Persistent=true
 

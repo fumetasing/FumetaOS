@@ -48,8 +48,7 @@ Zona horaria: Europe/Madrid.
 - Prueba SMART larga los lunes, después de la verificación cifrada, en el HDD
   Datos y el SSD Sistema. Se ejecuta en segundo plano y los discos siguen
   accesibles durante la prueba. Consulta la [guía de SMART](docs/SMART-AL-FINAL-DE-LA-CADENA.md).
-- Los informes programados de Telegram se envían a las 06:45 y a las 20:45
-  mediante un ajuste local del temporizador. Los informes programados consultan el
+- Los informes completos de Telegram se envían diariamente a las 09:00 y 20:45. Cada informe programado consulta el
   estado SMART en directo y pueden despertar los tres discos. El informe manual
   respeta el reposo y muestra el último resultado nocturno de los discos dormidos. En este
   servidor, el sondeo periódico de Ubuntu con `smartd` omite los discos en reposo.
@@ -153,9 +152,9 @@ La versión 2.4.89 parte de 2.4.74 con correcciones seleccionadas de permisos, f
 
 La cadena nocturna espera, comprobando cada 30 segundos, a que termine cualquier copia de Time Machine en curso y cierra su conexión antes de empezar y mantiene una sola pausa renovable hasta finalizar, también si termina con errores. Si no se confirma la pausa del Mac, la cadena no comienza; la espera está acotada a 120 segundos por defecto. El estado automático anterior se restaura al final. La pausa se renueva cada 30 segundos y el Mac recupera su estado al caducar (1800 segundos, 30 minutos) si desaparece el servidor. Fuera de la cadena, las copias independientes conservan su política `pause_required: false` y prioridad baja si el Mac no responde. El [instalador del Mac y sus comprobaciones](docs/TIME-MACHINE-MAC.md) forman parte del proyecto.
 
-### Informes diarios resumidos
+### Informe diario y avisos de incidencias
 
-A las 06:45 y 20:45 se ejecutan las comprobaciones completas existentes, incluido SMART, junto con el estado de la cadena nocturna y las unidades fallidas. Solo se envía `🟢 Server Status` si todas terminan correctamente y sin avisos. Los errores, consultas incompletas o actualizaciones pendientes envían el informe completo. Los informes largos se dividen en mensajes consecutivos. No añade horarios ni otro monitor. `fumetaos report` envía siempre el informe completo a Telegram; el resumen solo se utiliza en el servicio programado.
+A las 09:00 y 20:45 se envía siempre el informe completo, incluso si todo está correcto. `fumetaos report` sigue enviando el informe completo manualmente. El vigilante existente comprueba los servicios, recursos, seguridad, aplicaciones, cadena nocturna y unidades fallidas cada cinco minutos y avisa de incidencias nuevas o persistentes; las actualizaciones se comprueban cada hora. Los avisos no ejecutan el informe completo ni fuerzan SMART de discos dormidos. Los informes que superen el límite de Telegram se dividen sin omitir contenido.
 
 ### Instalación protegida y red
 

@@ -76,7 +76,7 @@ check_services() {
 
 				event_error \
 					"Servicio detenido" \
-					"$SERVICE no está activo"
+					"$SERVICE no está activo" || return $?
 
 				state_set "service-$SERVICE" "failed"
 
@@ -96,7 +96,7 @@ check_services() {
 
 				event_recovery \
 					"Servicio recuperado" \
-					"$SERVICE vuelve a estar activo"
+					"$SERVICE vuelve a estar activo" || return $?
 
 			fi
 
@@ -114,9 +114,12 @@ check_services() {
 
 watch_run() {
 
-	check_services
+	local resources_status=0
+	check_services || return $?
 	python3 -B "$CORE_DIR/watch-resources.py" \
 		--ssd "$SSD_DEVICE" --hdd "$HDD_DEVICE" \
-		--warning "$DISK_WARNING" --critical "$DISK_CRITICAL"
+		--warning "$DISK_WARNING" --critical "$DISK_CRITICAL" || resources_status=$?
+	python3 -B "$CORE_DIR/watch-attention.py" --resources-status "$resources_status" || return $?
+	return "$resources_status"
 
 }

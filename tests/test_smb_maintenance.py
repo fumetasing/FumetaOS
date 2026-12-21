@@ -120,8 +120,10 @@ class PolicyTests(unittest.TestCase):
   subprocess.run(['perl','-e',code,str(ROOT/'config/needrestart/99-fumetaos-nightly.conf')],env=dict(os.environ,FUMETAOS_MANAGED_UPGRADE='1'),check=True)
  def test_timer_has_exact_requested_schedules(self):
   timer=(ROOT/'services/fumetaos-report.timer').read_text()
-  self.assertIn('06:45:00 Europe/Madrid',timer);self.assertIn('20:45:00 Europe/Madrid',timer)
+  self.assertIn('09:00:00 Europe/Madrid',timer); self.assertIn('20:45:00 Europe/Madrid',timer); self.assertNotIn('06:45:00 Europe/Madrid',timer)
   self.assertEqual(timer.count('OnCalendar='),2)
+  service=(ROOT/'services/fumetaos-report.service').read_text()
+  self.assertIn('ExecStart=/opt/fumetaos/bin/fumetaos-report\n',service)
 
 class SleepProtectionTests(unittest.TestCase):
  def exercise(self,ac,running,recent=False,lease=False):

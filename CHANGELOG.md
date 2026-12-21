@@ -1,5 +1,13 @@
 # FumetaOS Changelog
 
+## 2.4.97 — 2026-12-21
+
+- Informes completos de Telegram a las 09:00 y 20:45, también cuando todo está correcto.
+- Vigilancia de incidencias con deduplicación, comprobaciones locales cada cinco minutos y actualizaciones cada hora.
+- Reparación de permisos del estado del vigilante y propagación de errores para detectar fallos de supervisión.
+- Instalador y actualizador preparan el estado privado del monitor sin alterar la protección del código.
+
+
 ## v2.4.96
 
 - El controlador de puertos de Transmission distingue los tiempos de espera RPC transitorios de los errores persistentes. Tras un timeout mantiene el cierre seguro de UFW, intenta retirar UPnP y reconsulta el estado tras un segundo; solo vuelve a abrir si confirma una descarga pendiente.

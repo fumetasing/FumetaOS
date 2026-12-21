@@ -43,7 +43,7 @@ watch_execute() {
 
 	echo
 
-	watch_run
+	watch_run || return $?
 
 	echo
 
