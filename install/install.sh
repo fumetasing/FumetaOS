@@ -228,7 +228,7 @@ instalar() {
 		fi
 	done
 	install -d -o root -g root -m 755 /usr/local/libexec/fumetaos
-	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall fumetaos-nightly-time-machine fumetaos-network; do
+	for HELPER in fumetaos-casaos-journal fumetaos-docker-firewall-status fumetaos-docker-firewall fumetaos-nightly-time-machine fumetaos-network fumetaos-docker-manual; do
 		[[ ! -L "/usr/local/libexec/fumetaos/$HELPER" ]] || return 20
 		install -o root -g root -m 755 "$PACKAGE/bin/$HELPER" "/usr/local/libexec/fumetaos/$HELPER"
 	done

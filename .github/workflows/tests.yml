@@ -19,6 +19,9 @@ jobs:
           for script in bin/fumetaos bin/fumetaos-doctor bin/fumetaos-help modules/monitor/backups.sh; do
             bash -n "$script" || exit
           done
+          bash -n install/install.sh
+          bash -n install/update.sh
+          python3 -c 'from pathlib import Path; p = Path("bin/fumetaos-docker-manual"); compile(p.read_bytes(), str(p), "exec")'
       - name: Pruebas de Bash
         run: |
           bash tests/test-nightly.sh

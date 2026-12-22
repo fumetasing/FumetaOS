@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## 2.4.100 — 2026-12-22
+
+- Actualizador manual para FileZilla, Jellyfin, Transmission, AdGuard Home y el contenedor de máquinas virtuales. Se ejecuta por aplicación y únicamente al invocarlo.
+- Comprueba cada aplicación tras recrear el contenedor y elimina los respaldos de esa ejecución tras una verificación correcta. Ante un fallo conserva el respaldo e intenta recuperar la imagen anterior.
+- FileZilla requiere panel autenticado operativo, audio y micrófono bloqueados, y salida silenciada.
+
 ## 2.4.99 — 2026-12-21
 
 - Las consultas SMART del WD USB se reservan a la prueba corta nocturna, también los lunes tras las pruebas largas internas; se conservan los contadores de errores.

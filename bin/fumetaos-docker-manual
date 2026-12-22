@@ -1,0 +1,237 @@
+#!/usr/bin/python3 -I
+"""Update one known CasaOS application on explicit invocation."""
+import base64
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import ssl
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+APPS = {
+    'filezilla': ('big-bear-linuxserver-filezilla', 'app', 'big-bear-linuxserver-filezilla-app-1', 'linuxserver/filezilla', ('/config',)),
+    'jellyfin': ('jellyfin', 'jellyfin', 'jellyfin', 'linuxserver/jellyfin', ('/config',)),
+    'transmission': ('transmission', 'transmission', 'transmission', 'linuxserver/transmission', ('/config',)),
+    'adguard-home': ('adguard-home', 'adguard-home', 'adguard-home', 'adguard/adguardhome', ('/opt/adguardhome/conf', '/opt/adguardhome/work')),
+    'maquinas-virtuales': ('maquinas-virtuales', 'main_app', 'maquinas-virtuales', 'alpine', ()),
+}
+DOCKER = '/usr/bin/docker'
+PULSE = 'PULSE_SERVER=unix:/config/.XDG/pulse/native'
+HOOK = f'/usr/bin/env {PULSE} /usr/bin/pactl set-sink-mute @DEFAULT_SINK@ 1'
+
+
+def execute(*args, timeout=30):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    if result.returncode:
+        raise RuntimeError(f'{Path(args[0]).name} falló (código {result.returncode})')
+    return result.stdout.strip()
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def inspect(container):
+    return json.loads(execute(DOCKER, 'inspect', container))[0]
+
+
+def panel(url, credentials=None):
+    request = urllib.request.Request(url)
+    if credentials is not None:
+        token = base64.b64encode(':'.join(credentials).encode()).decode()
+        request.add_header('Authorization', 'Basic ' + token)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=ssl._create_unverified_context()),
+    )
+    try:
+        with opener.open(request, timeout=8) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+def verify(app, container, item):
+    status = item['State']
+    require(status['Running'], 'Contenedor detenido')
+    if 'Health' in status:
+        require(status['Health']['Status'] == 'healthy', 'El contenedor aún no está sano')
+    env = dict(entry.split('=', 1) for entry in item['Config']['Env'])
+    if app == 'filezilla':
+        for name in ('AUDIO_ENABLED', 'MICROPHONE_ENABLED', 'AUDIO_ON_START'):
+            require(env.get('SELKIES_' + name) == 'false|locked', f'Selkies no bloquea {name}')
+        require(env.get('SELKIES_RUN_AFTER_CONNECT') == HOOK, 'Falta reaplicar el silencio al conectar')
+        pactl = (DOCKER, 'exec', '--user', 'abc', '-e', PULSE, container, '/usr/bin/pactl')
+        require(execute(*pactl, 'get-sink-mute', '@DEFAULT_SINK@') == 'Mute: yes',
+                'La salida de FileZilla no está silenciada')
+        require(panel('https://127.0.0.1:5801/', (env['CUSTOM_USER'], env['PASSWORD'])) == 200,
+                'El panel autenticado de FileZilla no responde')
+    elif app == 'jellyfin':
+        require(panel('http://127.0.0.1:8097/health') == 200, 'Jellyfin no responde')
+    elif app == 'transmission':
+        url = 'http://127.0.0.1:9091/transmission/rpc'
+        require(panel(url) == 401 and panel(url, (env['USER'], env['PASS'])) == 409,
+                'Transmission no confirma la autenticación RPC')
+        execute('/usr/bin/systemctl', 'is-active', 'fumetaos-transmission-ports.service')
+        execute('/usr/bin/systemctl', 'is-active', 'fumetaos-transmission-cleanup.timer')
+    elif app == 'adguard-home':
+        require(panel('http://127.0.0.1:3001/') == 200, 'El panel de AdGuard Home no responde')
+        for transport in ('+notcp', '+tcp'):
+            answer = execute('/usr/bin/dig', '@192.168.1.3', 'example.com', 'A',
+                             transport, '+short', '+time=3', '+tries=1')
+            require(bool(answer), f'AdGuard Home no responde por DNS {transport}')
+    else:
+        execute(DOCKER, 'exec', container, '/bin/true')
+        execute('/usr/bin/virsh', '-c', 'qemu:///system', 'list', '--name')
+
+
+def trusted(path):
+    for entry in (path, *path.parents):
+        info = entry.lstat()
+        require(info.st_uid == 0 and not info.st_mode & 0o022 and not entry.is_symlink(),
+                f'Ruta sin protección de escritura: {entry}')
+    require(path.is_file(), f'Falta el archivo {path}')
+
+
+def validate_mounts(item, destinations, app):
+    sources = []
+    for destination in destinations:
+        matches = [mount for mount in item['Mounts'] if mount['Destination'] == destination]
+        require(len(matches) == 1 and matches[0]['Type'] == 'bind',
+                f'Montaje de configuración inesperado: {destination}')
+        source = Path(matches[0]['Source'])
+        require(source.is_relative_to(Path('/DATA/AppData') / app) and source.is_dir()
+                and not source.is_symlink(), f'Ruta de configuración inesperada: {source}')
+        sources.append(source)
+    return sources
+
+
+def same_container_configuration(before, after):
+    require(before['Mounts'] == after['Mounts'] or
+            sorted(before['Mounts'], key=lambda mount: mount['Destination']) ==
+            sorted(after['Mounts'], key=lambda mount: mount['Destination']),
+            'Los montajes cambiaron')
+    for key in ('PortBindings', 'NetworkMode', 'Privileged', 'SecurityOpt', 'LogConfig'):
+        require(before['HostConfig'][key] == after['HostConfig'][key], f'Cambió {key}')
+    require(before['AppArmorProfile'] == after['AppArmorProfile'], 'Cambió el perfil AppArmor')
+
+
+def main():
+    require(len(sys.argv) == 3 and sys.argv[1] in ('check', 'update') and sys.argv[2] in APPS,
+            'Uso: fumetaos-docker-manual check|update aplicación')
+    action, app = sys.argv[1:]
+    project, service, container, repository, destinations = APPS[app]
+    file = Path('/var/lib/casaos/apps') / project / 'docker-compose.yml'
+    trusted(file)
+    compose = (DOCKER, 'compose', '--project-directory', str(file.parent), '-p', project)
+    with open('/run/lock/fumetaos-docker-manual.lock', 'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        current = inspect(container)
+        labels = current['Config']['Labels']
+        for field, expected in (('project', project), ('service', service), ('project.config_files', str(file))):
+            require(labels.get('com.docker.compose.' + field) == expected, f'Compose inesperado: {field}')
+        old = current['Config']['Image']
+        pattern = re.escape(repository) + r'@sha256:[0-9a-f]{64}'
+        require(re.fullmatch(pattern, old), 'Imagen instalada fuera del repositorio permitido')
+        sources = validate_mounts(current, destinations, app)
+        verify(app, container, current)
+        print(f'{app}: verificación correcta. {labels.get("build_version", old)}', flush=True)
+        if action == 'check':
+            return
+        if app == 'maquinas-virtuales':
+            require(not execute('/usr/bin/virsh', '-c', 'qemu:///system', 'list', '--name'),
+                    'Hay máquinas virtuales activas. Actualización aplazada')
+        execute(DOCKER, 'pull', repository + ':latest', timeout=900)
+        image = json.loads(execute(DOCKER, 'image', 'inspect', repository + ':latest'))[0]
+        new = next((digest for digest in image['RepoDigests'] if re.fullmatch(pattern, digest)), None)
+        require(new, 'No se encontró el digest oficial')
+        if new == old or image['Id'] == current['Image']:
+            print(f'{app}: al día')
+            return
+        original = file.read_text()
+        require(original.count(old) == 1, 'El Compose no contiene una única referencia a la imagen instalada')
+        backup = Path(tempfile.mkdtemp(prefix=f'fumetaos-{app}-manual-', dir='/var/backups'))
+        shutil.copy2(file, backup / file.name)
+        print(f'Respaldo: {backup}', flush=True)
+        fd, temporary = tempfile.mkstemp(prefix='.fumetaos-update-', suffix='.yml', dir=file.parent)
+        staged = Path(temporary)
+        stopped = False
+        installed = False
+        archives = []
+        try:
+            with os.fdopen(fd, 'w') as stream:
+                stream.write(original.replace(old, new))
+            old_config = json.loads(execute(*compose, '-f', str(file), 'config', '--format', 'json'))
+            new_config = json.loads(execute(*compose, '-f', str(staged), 'config', '--format', 'json'))
+            require(old_config['services'][service]['image'] == old, 'Imagen de Compose inesperada')
+            old_config['services'][service]['image'] = new
+            require(old_config == new_config, 'El cambio efectivo de Compose excede la imagen')
+            stopped = True
+            execute(*compose, '-f', str(file), 'stop', service, timeout=120)
+            for index, source in enumerate(sources):
+                archive = backup / f'config-{index}.tar'
+                execute('/usr/bin/tar', '--warning=no-file-ignored', '--acls', '--xattrs',
+                        '-C', str(source), '-cf', str(archive), '.', timeout=900)
+                archives.append((archive, source))
+            staged.replace(file)
+            installed = True
+            execute(*compose, '-f', str(file), 'up', '-d', '--no-deps', '--pull', 'never', service, timeout=120)
+            deadline = time.monotonic() + 150
+            while True:
+                after = inspect(container)
+                try:
+                    require(after['Image'] == image['Id'], 'El contenedor no usa la imagen descargada')
+                    same_container_configuration(current, after)
+                    if app == 'filezilla':
+                        execute(DOCKER, 'exec', '--user', 'abc', '-e', PULSE, container,
+                                '/usr/bin/pactl', 'set-sink-mute', '@DEFAULT_SINK@', '1')
+                    verify(app, container, after)
+                    break
+                except (RuntimeError, OSError, subprocess.TimeoutExpired):
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(3)
+            print(f'{app}: actualizado y comprobado. {after["Config"]["Labels"].get("build_version", new)}')
+        except BaseException:
+            if stopped:
+                if installed:
+                    execute(*compose, '-f', str(file), 'stop', service, timeout=120)
+                    restored = file.with_name(staged.name + '.restore')
+                    shutil.copy2(backup / file.name, restored)
+                    restored.replace(file)
+                    for archive, source in archives:
+                        execute('/usr/bin/tar', '--acls', '--xattrs', '-C', str(source),
+                                '-xf', str(archive), timeout=900)
+                execute(*compose, '-f', str(file), 'up', '-d', '--no-deps', '--pull', 'never', service, timeout=120)
+                print('Contenedor anterior iniciado. Respaldo conservado.', file=sys.stderr)
+            raise
+        finally:
+            staged.unlink(missing_ok=True)
+
+        # Cleanup is outside rollback: a deletion error cannot invalidate an
+        # already verified deployment or trigger restoration from a partial copy.
+        try:
+            shutil.rmtree(backup)
+        except OSError as error:
+            raise RuntimeError(f'{app} está actualizado y verificado, pero no se completó '
+                               f'la eliminación del respaldo {backup}: {error.strerror}') from error
+        require(not os.path.lexists(backup), f'No se confirmó la eliminación de {backup}')
+        print(f'{app}: respaldos de esta actualización eliminados y verificados.')
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    try:
+        main()
+    except Exception as error:
+        print(f'Error de actualización manual: {error}', file=sys.stderr)
+        sys.exit(1)

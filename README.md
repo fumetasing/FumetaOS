@@ -160,3 +160,24 @@ No se envían informes programados. `fumetaos report` envía el informe completo
 El proyecto editable se mantiene separado de la instalación activa: bin, core, módulos, apps y configuración ejecutada pertenecen a root y no son escribibles por server. Doctor comprueba esta separación. Los datos de usuario siguen siendo escribibles.
 
 La red se configura en `/etc/fumetaos/network.json` (ejemplo en `config/network.json.example`), con interfaz LAN, prefijo IPv4, IP del servidor, interfaz Tailscale y puerto de Transmission. El firewall utiliza esa interfaz explícita y los prefijos IPv6 locales que tiene asignados, sin deducir la LAN de una ruta de Internet que pudiera pasar por Tailscale. Tras cambiar la red hay que reaplicar el firewall y reiniciar el controlador de puertos.
+
+### Actualizaciones Docker a petición
+
+El instalador coloca el actualizador en `/usr/local/libexec/fumetaos/fumetaos-docker-manual`.
+Con permisos de administrador, usa `check <aplicación>` para comprobar una aplicación y
+`update <aplicación>` para actualizarla. Las aplicaciones admitidas son `filezilla`,
+`jellyfin`, `transmission`, `adguard-home` y `maquinas-virtuales`. El comando comprueba
+cada servicio antes y después del cambio. Si la verificación posterior pasa, elimina
+los respaldos que acaba de crear. Si falla, intenta recuperar el contenedor anterior
+y conserva esos respaldos.
+
+Para delegar el acceso, añade con `visudo` únicamente las invocaciones exactas
+requeridas, con la ruta absoluta y los argumentos fijos. Por ejemplo:
+
+```sudoers
+server ALL=(root) NOPASSWD: /usr/local/libexec/fumetaos/fumetaos-docker-manual check filezilla, /usr/local/libexec/fumetaos/fumetaos-docker-manual update filezilla
+```
+
+FileZilla comprueba el panel autenticado, el bloqueo de audio y micrófono, y el
+silencio de PulseAudio. El comando requiere la configuración de CasaOS documentada
+en la instalación existente y se ejecuta manualmente, sin temporizador.
