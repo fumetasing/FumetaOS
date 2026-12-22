@@ -77,26 +77,19 @@ echo "📥 $CURRENT_STEP"
 apt "${APT_OPTIONS[@]}" update
 
 echo
-CURRENT_STEP="Instalación de actualizaciones normales"
+CURRENT_STEP="Instalación completa de actualizaciones"
 echo "📦 $CURRENT_STEP"
-apt "${APT_OPTIONS[@]}" \
-	--yes \
-	upgrade
-
-echo
-CURRENT_STEP="Resolución de actualizaciones completas"
-echo "📦 $CURRENT_STEP"
-apt "${APT_OPTIONS[@]}" \
-	--yes \
-	dist-upgrade
+apt "${APT_OPTIONS[@]}" full-upgrade -y
 
 echo
 CURRENT_STEP="Eliminación de paquetes innecesarios"
 echo "🧹 $CURRENT_STEP"
-apt "${APT_OPTIONS[@]}" \
-	--yes \
-	autoremove \
-	--purge
+apt "${APT_OPTIONS[@]}" autoremove -y
+
+echo
+CURRENT_STEP="Limpieza de la caché de paquetes"
+echo "🧹 $CURRENT_STEP"
+apt "${APT_OPTIONS[@]}" autoclean
 
 CURRENT_STEP="Reinicio SMB coordinado con Time Machine"
 /usr/bin/python3 -B /opt/fumetaos/core/smb-maintenance.py

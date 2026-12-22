@@ -1,5 +1,10 @@
 # FumetaOS Changelog
 
+## 2.4.101 — 2026-12-22
+
+- La cadena nocturna de Ubuntu ejecuta, en orden, `apt update`, `apt full-upgrade -y`, `apt autoremove -y` y `apt autoclean`.
+- Se conservan la coordinación de SMB con Time Machine y el aviso de reinicio pendiente.
+
 ## 2.4.100 — 2026-12-22
 
 - Actualizador manual para FileZilla, Jellyfin, Transmission, AdGuard Home y el contenedor de máquinas virtuales. Se ejecuta por aplicación y únicamente al invocarlo.
