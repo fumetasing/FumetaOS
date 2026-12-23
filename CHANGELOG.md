@@ -1,5 +1,10 @@
 # FumetaOS Changelog
 
+## 2.4.103 — 2026-12-23
+
+- La copia cifrada de recuperación incluye `/usr/bin/casaos` y `/usr/bin/casaos-user-service` para conservar el núcleo con el parche de memoria y UserService oficial de IceWhale.
+- Se comprobó la recuperación de ambos ejecutables desde Restic en una carpeta temporal, comparando contenido y permisos con los binarios instalados.
+
 ## 2.4.102 — 2026-12-23
 
 - Instalación de referencia: núcleo CasaOS v0.4.15 de IceWhale con el parche de memoria aplicado localmente ([IceWhaleTech/CasaOS#2582](https://github.com/IceWhaleTech/CasaOS/pull/2582)).

@@ -325,6 +325,8 @@ crear_backup() {
 		/opt/fumetaos
 		/usr/local
 		/var/lib/casaos
+		/usr/bin/casaos
+		/usr/bin/casaos-user-service
 		"$METADATA_DIR"
 		"${VM_ARCHIVES[@]}"
 	)
