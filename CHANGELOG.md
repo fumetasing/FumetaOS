@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## 2.4.102 — 2026-12-23
+
+- Instalación de referencia: núcleo CasaOS v0.4.15 de IceWhale con el parche de memoria aplicado localmente ([IceWhaleTech/CasaOS#2582](https://github.com/IceWhaleTech/CasaOS/pull/2582)).
+- El servicio de usuarios usa el binario oficial [IceWhaleTech/CasaOS-UserService v0.4.8](https://github.com/IceWhaleTech/CasaOS-UserService/releases/tag/v0.4.8), commit `5cf4ed54`. Se verificaron ambas huellas y el acceso al panel.
+- Esta publicación documenta la instalación. El paquete FumetaOS no distribuye ni sustituye los ejecutables de CasaOS.
+
 ## 2.4.101 — 2026-12-22
 
 - La cadena nocturna de Ubuntu ejecuta, en orden, `apt update`, `apt full-upgrade -y`, `apt autoremove -y` y `apt autoclean`.
