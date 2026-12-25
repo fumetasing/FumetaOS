@@ -1,5 +1,10 @@
 # FumetaOS Changelog
 
+## 2.4.104 — 2026-12-25
+
+- Si se corta D-Bus mientras la cadena nocturna espera a Ubuntu, FumetaOS consulta el resultado de esa ejecución en el registro de systemd.
+- El éxito confirmado evita el falso aviso de fallo. Un fallo real o un resultado sin confirmar sigue generando un aviso.
+
 ## 2.4.103 — 2026-12-23
 
 - La copia cifrada de recuperación incluye `/usr/bin/casaos` y `/usr/bin/casaos-user-service` para conservar el núcleo con el parche de memoria y UserService oficial de IceWhale.

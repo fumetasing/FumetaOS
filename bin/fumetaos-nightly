@@ -53,6 +53,48 @@ on_exit() {
 	exit "$exit_status"
 }
 
+run_ubuntu_upgrade() {
+	local unit="$1"
+	local cursor records state
+	local recovery_started
+
+	# Guardar la posición antes de empezar evita aceptar el éxito de otra noche.
+	cursor=$(journalctl -b -n 1 --show-cursor -o cat --no-pager) || cursor=''
+	cursor=${cursor##*$'\n'}
+	cursor=${cursor#-- cursor: }
+
+	if systemctl start "$unit"; then
+		return 0
+	fi
+	[[ "$cursor" == s=* ]] || return 1
+
+	recovery_started=$SECONDS
+	# El servicio dispone de hasta cuatro horas. Si se perdió D-Bus,
+	# systemd registra igualmente el desenlace del trabajo de arranque.
+	while (( SECONDS - recovery_started < 14700 )); do
+		if records=$(journalctl -b --after-cursor="$cursor" --no-pager \
+			-o json --output-fields=JOB_RESULT "_PID=1" "UNIT=$unit" "JOB_TYPE=start"); then
+			if [[ -n "$records" ]]; then
+				if [[ "$records" != *$'\n'* && "$records" =~ \"JOB_RESULT\"[[:space:]]*:[[:space:]]*\"done\" ]]; then
+					echo 'ℹ️ Actualización de Ubuntu confirmada en el registro de systemd'
+					return 0
+				fi
+				return 1
+			fi
+		fi
+
+		state=$(systemctl show "$unit" -p ActiveState -p Job 2>/dev/null) || state=''
+		if (( SECONDS - recovery_started >= 30 )) &&
+			[[ "$state" != *'ActiveState=activating'* && ! "$state" =~ Job=[1-9] ]]; then
+			break
+		fi
+		sleep 2
+	done
+
+	echo '🔴 No se pudo confirmar el resultado de la actualización de Ubuntu' >&2
+	return 1
+}
+
 run_step() {
 	local label="$1"
 	local unit="$2"
@@ -64,7 +106,11 @@ run_step() {
 	echo "▶️ $label — $(date '+%d/%m/%Y %H:%M:%S %Z')"
 
 	# Para Type=oneshot, systemctl start espera hasta su finalización.
-	if systemctl start "$unit"; then
+	local -a start=(systemctl start)
+	if [ "$unit" = fumetaos-system-upgrade.service ]; then
+		start=(run_ubuntu_upgrade)
+	fi
+	if "${start[@]}" "$unit"; then
 		echo "✅ $label — $(date '+%d/%m/%Y %H:%M:%S %Z')"
 		return 0
 	fi

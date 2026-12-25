@@ -73,7 +73,31 @@ run_case() {
         # shellcheck disable=SC2034
         START_DAY_OF_MONTH="$day_of_month"
 
+        journalctl() {
+            if [[ " $* " == *' --show-cursor '* ]]; then
+                printf '%s\n' 'Registro anterior' '-- cursor: s=previo'
+            elif [ "$2" = '--after-cursor=s=previo' ] && [ -f "$TEST_LOG.reconnected" ]; then
+                case "$case_name" in
+                    ubuntu_disconnect_success) echo '{"JOB_RESULT":"done"}' ;;
+                    ubuntu_disconnect_failed) echo '{"JOB_RESULT":"failed"}' ;;
+                esac
+            fi
+        }
+
+        sleep() {
+            touch "$TEST_LOG.reconnected"
+            SECONDS=$((SECONDS + 31))
+        }
+
         systemctl() {
+            if [ "$1" = show ]; then
+                if [ -f "$TEST_LOG.reconnected" ]; then
+                    printf 'ActiveState=inactive\nJob=\n'
+                else
+                    printf 'ActiveState=activating\nJob=42\n'
+                fi
+                return 0
+            fi
             [ "$1" = start ] || return 1
             if [ "$FAIL_UNIT" = coordination ]; then
                 case "$2" in fumetaos-timecapsule-mac-backup.service|fumetaos-mac-backup.service) return 20 ;; esac
@@ -158,3 +182,24 @@ assert_status mac_missing 20 "$result"
 assert_units mac_missing fumetaos-backup.service fumetaos-recovery-backup.service fumetaos-system-upgrade.service fumetaos-docker-clean.service fumetaos-smart-short-test.service
 assert_field mac_missing result failed
 echo '✅ Mac inaccesible: las copias independientes y mantenimiento continúan.'
+
+# Una conexión perdida no convierte un trabajo correcto en una alerta.
+for outcome in success failed unconfirmed; do
+    name="ubuntu_disconnect_$outcome"
+    result="$(run_case "$name" 5 2026-11 27 fumetaos-system-upgrade.service)"
+    assert_units "$name" "${BASE_UNITS[@]}" fumetaos-smart-short-test.service
+    monitor_result=0
+    FUMETAOS_NIGHTLY_STATUS_FILE="$TEST_DIR/$name/status" \
+        bash "$SOURCE_DIR/modules/monitor/nightly.sh" >"$TEST_DIR/$name/monitor" || monitor_result=$?
+    if [ "$outcome" = success ]; then
+        assert_status "$name" 0 "$result"
+        assert_status "$name (monitor)" 0 "$monitor_result"
+        assert_field "$name" result success
+        assert_field "$name" failed ''
+    else
+        assert_status "$name" 20 "$result"
+        assert_status "$name (monitor)" 20 "$monitor_result"
+        assert_field "$name" failed 'Actualización de Ubuntu'
+    fi
+done
+echo '✅ Corte de D-Bus: éxito confirmado sin alerta; fallo y resultado desconocido generan alerta.'
