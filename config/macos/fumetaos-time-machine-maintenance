@@ -8,6 +8,7 @@ import re
 import stat
 import subprocess
 import sys
+import time
 from urllib.parse import unquote
 
 CONFIG = Path('/usr/local/libexec/fumetaos-time-machine-maintenance.json')
@@ -47,6 +48,22 @@ def images_to_close(info, paths):
     return devices
 
 
+def unmount_destination(path, hosts, share):
+    for attempt in range(4):
+        run([GUARD, 'renew'])
+        try:
+            run(['/usr/sbin/diskutil', 'unmount', path], 5)
+            return
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            # macOS can release the share itself as backupd finishes.
+            remaining = mounts(run(['/sbin/mount'], 5).decode(), hosts, share)
+            if path not in remaining:
+                return
+            if attempt == 3:
+                raise
+            time.sleep(3)
+
+
 def prepare(config):
     hosts = {h.lower().rstrip('.') for h in config['server_hosts']}
     share = config['share']
@@ -59,8 +76,7 @@ def prepare(config):
             # Never force-detach: a busy image must defer the server restart.
             run(['/usr/bin/hdiutil', 'detach', device], 45)
         for path in paths:
-            run([GUARD, 'renew'])
-            run(['/usr/sbin/diskutil', 'unmount', path], 30)
+            unmount_destination(path, hosts, share)
         remaining = mounts(run(['/sbin/mount']).decode(), hosts, share)
         if remaining:
             raise ValueError('El destino de Time Machine sigue conectado')

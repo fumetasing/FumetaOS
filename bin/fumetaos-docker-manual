@@ -20,7 +20,6 @@ APPS = {
     'filezilla': ('big-bear-linuxserver-filezilla', 'app', 'big-bear-linuxserver-filezilla-app-1', 'linuxserver/filezilla', ('/config',)),
     'jellyfin': ('jellyfin', 'jellyfin', 'jellyfin', 'linuxserver/jellyfin', ('/config',)),
     'transmission': ('transmission', 'transmission', 'transmission', 'linuxserver/transmission', ('/config',)),
-    'adguard-home': ('adguard-home', 'adguard-home', 'adguard-home', 'adguard/adguardhome', ('/opt/adguardhome/conf', '/opt/adguardhome/work')),
     'maquinas-virtuales': ('maquinas-virtuales', 'main_app', 'maquinas-virtuales', 'alpine', ()),
 }
 DOCKER = '/usr/bin/docker'
@@ -83,12 +82,6 @@ def verify(app, container, item):
                 'Transmission no confirma la autenticación RPC')
         execute('/usr/bin/systemctl', 'is-active', 'fumetaos-transmission-ports.service')
         execute('/usr/bin/systemctl', 'is-active', 'fumetaos-transmission-cleanup.timer')
-    elif app == 'adguard-home':
-        require(panel('http://127.0.0.1:3001/') == 200, 'El panel de AdGuard Home no responde')
-        for transport in ('+notcp', '+tcp'):
-            answer = execute('/usr/bin/dig', '@192.168.1.3', 'example.com', 'A',
-                             transport, '+short', '+time=3', '+tries=1')
-            require(bool(answer), f'AdGuard Home no responde por DNS {transport}')
     else:
         execute(DOCKER, 'exec', container, '/bin/true')
         execute('/usr/bin/virsh', '-c', 'qemu:///system', 'list', '--name')
@@ -123,6 +116,32 @@ def same_container_configuration(before, after):
     for key in ('PortBindings', 'NetworkMode', 'Privileged', 'SecurityOpt', 'LogConfig'):
         require(before['HostConfig'][key] == after['HostConfig'][key], f'Cambió {key}')
     require(before['AppArmorProfile'] == after['AppArmorProfile'], 'Cambió el perfil AppArmor')
+
+
+def wait_for_update(app, container, previous, image_id):
+    deadline = time.monotonic() + 150
+    required = 4 if app == 'jellyfin' else 1
+    consecutive = 0
+    confirmed_container = None
+    while time.monotonic() < deadline:
+        try:
+            after = inspect(container)
+            require(after['Image'] == image_id, 'El contenedor no usa la imagen descargada')
+            same_container_configuration(previous, after)
+            if app == 'filezilla':
+                execute(DOCKER, 'exec', '--user', 'abc', '-e', PULSE, container,
+                        '/usr/bin/pactl', 'set-sink-mute', '@DEFAULT_SINK@', '1')
+            verify(app, container, after)
+            identity = (after['Id'], after['State']['StartedAt'], after['RestartCount'])
+            consecutive = consecutive + 1 if identity == confirmed_container else 1
+            confirmed_container = identity
+            if consecutive == required:
+                return after
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            consecutive = 0
+            confirmed_container = None
+        time.sleep(5 if app == 'jellyfin' else 3)
+    raise RuntimeError(f'{app}: no alcanzó {required} comprobaciones consecutivas')
 
 
 def main():
@@ -185,21 +204,7 @@ def main():
             staged.replace(file)
             installed = True
             execute(*compose, '-f', str(file), 'up', '-d', '--no-deps', '--pull', 'never', service, timeout=120)
-            deadline = time.monotonic() + 150
-            while True:
-                after = inspect(container)
-                try:
-                    require(after['Image'] == image['Id'], 'El contenedor no usa la imagen descargada')
-                    same_container_configuration(current, after)
-                    if app == 'filezilla':
-                        execute(DOCKER, 'exec', '--user', 'abc', '-e', PULSE, container,
-                                '/usr/bin/pactl', 'set-sink-mute', '@DEFAULT_SINK@', '1')
-                    verify(app, container, after)
-                    break
-                except (RuntimeError, OSError, subprocess.TimeoutExpired):
-                    if time.monotonic() >= deadline:
-                        raise
-                    time.sleep(3)
+            after = wait_for_update(app, container, current, image['Id'])
             print(f'{app}: actualizado y comprobado. {after["Config"]["Labels"].get("build_version", new)}')
         except BaseException:
             if stopped:

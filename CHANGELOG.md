@@ -1,5 +1,11 @@
 # FumetaOS Changelog
 
+## 2.4.105 — 2026-12-27
+
+- Retira AdGuard Home de los informes, el vigilante y el actualizador manual de Docker.
+- Documenta los DNS de Movistar de la VM de este despliegue. Se comprobó resolución DNS y conexión HTTPS desde Ubuntu tras retirar AdGuard Home.
+- Incorpora las correcciones ya desplegadas para el desmontaje de Time Machine y la comprobación de estabilidad de Jellyfin antes de eliminar el respaldo de una actualización.
+
 ## 2.4.104 — 2026-12-25
 
 - Si se corta D-Bus mientras la cadena nocturna espera a Ubuntu, FumetaOS consulta el resultado de esa ejecución en el registro de systemd.

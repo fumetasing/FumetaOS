@@ -71,7 +71,6 @@ ejecutar_actualizaciones() (
 		/opt/fumetaos/modules/monitor/jellyfin-update.sh
 		/opt/fumetaos/modules/monitor/transmission-update.sh
 		/opt/fumetaos/modules/monitor/filezilla-update.sh
-		/opt/fumetaos/modules/monitor/adguard-update.sh
 		/opt/fumetaos/modules/monitor/casaos-update.sh
 	)
 

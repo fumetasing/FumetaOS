@@ -166,7 +166,7 @@ La red se configura en `/etc/fumetaos/network.json` (ejemplo en `config/network.
 El instalador coloca el actualizador en `/usr/local/libexec/fumetaos/fumetaos-docker-manual`.
 Con permisos de administrador, usa `check <aplicación>` para comprobar una aplicación y
 `update <aplicación>` para actualizarla. Las aplicaciones admitidas son `filezilla`,
-`jellyfin`, `transmission`, `adguard-home` y `maquinas-virtuales`. El comando comprueba
+`jellyfin`, `transmission` y `maquinas-virtuales`. El comando comprueba
 cada servicio antes y después del cambio. Si la verificación posterior pasa, elimina
 los respaldos que acaba de crear. Si falla, intenta recuperar el contenedor anterior
 y conserva esos respaldos.

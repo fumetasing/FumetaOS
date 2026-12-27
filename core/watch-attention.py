@@ -12,7 +12,7 @@ import time
 
 BASE = Path(__file__).resolve().parents[1]
 LOCAL = ('security', 'timers', 'apps', 'temperature', 'memory', 'nightly', 'reboot', 'virtual-machines')
-UPDATES = ('updates', 'jellyfin-update', 'transmission-update', 'filezilla-update', 'adguard-update', 'casaos-update')
+UPDATES = ('updates', 'jellyfin-update', 'transmission-update', 'filezilla-update', 'casaos-update')
 
 
 def check(command):

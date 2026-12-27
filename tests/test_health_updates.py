@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 UPDATES = ('updates', 'jellyfin-update', 'transmission-update', 'filezilla-update',
-           'adguard-update', 'casaos-update')
+           'casaos-update')
 
 
 class HealthUpdateTests(unittest.TestCase):
@@ -57,7 +57,7 @@ import time
 folder = Path(os.environ['TEST_STARTED'])
 (folder / '{index}').touch()
 deadline = time.monotonic() + 3
-while len(list(folder.iterdir())) < 6:
+while len(list(folder.iterdir())) < {len(UPDATES)}:
     if time.monotonic() >= deadline:
         print('Update checks did not overlap', file=sys.stderr)
         sys.exit(99)
@@ -70,22 +70,22 @@ sys.exit({status})
                                 capture_output=True, text=True, timeout=6)
         self.assertEqual(list((self.base / 'tmp').iterdir()), [])
         self.assertEqual([line for line in result.stdout.splitlines() if line.startswith('check-')],
-                         [f'check-{i}' for i in range(6)])
-        self.assertEqual(result.stderr.splitlines(), [f'diagnostic-{i}' for i in range(6)])
+                         [f'check-{i}' for i in range(len(UPDATES))])
+        self.assertEqual(result.stderr.splitlines(), [f'diagnostic-{i}' for i in range(len(UPDATES))])
         return result
 
     def test_queries_overlap_preserve_order_and_critical_status(self):
-        result = self.run_health([0, 10, 0, 20, 0, 0])
+        result = self.run_health([0, 10, 0, 20, 0])
         self.assertEqual(result.returncode, 20, result.stdout + result.stderr)
         self.assertIn('Estado general: REVISAR', result.stdout)
 
     def test_queries_preserve_warning_status(self):
-        result = self.run_health([0, 0, 10, 0, 0, 0])
+        result = self.run_health([0, 0, 10, 0, 0])
         self.assertEqual(result.returncode, 10, result.stdout + result.stderr)
         self.assertIn('Estado general: AVISOS', result.stdout)
 
     def test_queries_preserve_success_status(self):
-        result = self.run_health([0, 0, 0, 0, 0, 0])
+        result = self.run_health([0] * len(UPDATES))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('Estado general: PERFECTO', result.stdout)
 
@@ -114,7 +114,7 @@ while True:
                                    text=True, start_new_session=True)
         try:
             deadline = time.monotonic() + 3
-            while len(list((self.base / 'started').iterdir())) < 6:
+            while len(list((self.base / 'started').iterdir())) < len(UPDATES):
                 self.assertLess(time.monotonic(), deadline)
                 time.sleep(0.01)
             os.killpg(process.pid, signal.SIGTERM)
