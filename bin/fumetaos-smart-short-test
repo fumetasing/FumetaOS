@@ -11,11 +11,19 @@ smart_short_error() {
 
 smart_short_ctl() {
 	local device="${*: -1}"
+	local output status=0
+	local -a options=()
 	if [[ -n "${WD_USB_DEVICE:-}" && "$device" == "$WD_USB_DEVICE" ]]; then
-		smartctl_cmd -d sat "$@"
-	else
-		smartctl_cmd "$@"
+		options=(-d sat)
 	fi
+	output=$(smartctl_cmd "${options[@]}" "$@" 2>&1) || status=$?
+	if [ "$status" -ne 0 ]; then
+		printf 'smartctl (código %s):' "$status" >&2
+		printf ' %q' "${options[@]}" "$@" >&2
+		printf '\n%s\n' "$output" >&2
+		return "$status"
+	fi
+	printf '%s\n' "$output"
 }
 
 smart_short_run() {
@@ -29,71 +37,108 @@ smart_short_run() {
 	smart_short_devices "${devices[@]}"
 }
 
+# La marca permite comprobar el resultado en la próxima ejecución programada
+# si el WD sigue ocupado al agotar el tiempo de espera.
+SMART_WD_PENDING=/var/lib/fumetaos/smart-wd-short-pending
+SMART_WD_DEFERRED=0
+
+smart_short_verify() {
+	local device="$1" log first status
+	if [ "$device" != "$SSD_DEVICE" ]; then
+		log="$(smart_short_ctl -l selftest "$device")" || return 20
+		first="$(printf '%s\n' "$log" | awk '/^# *1[[:space:]]/ {print; exit}')"
+		if [[ "$first" != *Short* || "$first" != *'Completed without error'* ]]; then
+			smart_short_error "El registro no confirma la última prueba corta en $device: $first"
+			return 20
+		fi
+	fi
+	status="$(smart_short_ctl -H "$device")" || return 20
+	if [[ "$status" != *PASSED* ]]; then
+		smart_short_error "Salud SMART no confirmada en $device: $status"
+		return 20
+	fi
+}
+
 # Puede reutilizarse durante la prueba larga, que ya mantiene el mismo bloqueo.
 smart_short_devices() {
-	local device status attempt busy log first
-	local devices=("$@") log_devices=()
-	for device in "${devices[@]}"; do
-		[ "$device" = "$SSD_DEVICE" ] || log_devices+=("$device")
-	done
+	local device status attempt limit
+	SMART_WD_DEFERRED=0
+	local devices=("$@") pending=() next=()
 
-	# Comprobar todos los discos antes de iniciar nada.
 	for device in "${devices[@]}"; do
-		status="$(smart_short_ctl -c "$device" 2>&1)" || {
+		status="$(smart_short_ctl -c "$device")" || {
 			smart_short_error "No se pudo consultar $device"
 			return 20
 		}
-		if printf '%s\n' "$status" | grep -qi 'in progress'; then
+		if [[ "$device" == "${WD_USB_DEVICE:-}" && -f "$SMART_WD_PENDING" ]]; then
+			pending+=("$device")
+			continue
+		fi
+		if grep -qi 'in progress' <<<"$status"; then
+			if [[ "$device" == "${WD_USB_DEVICE:-}" ]]; then
+				echo 'ℹ️ USB WD: ya hay una prueba en curso; se aplaza la prueba corta'
+				SMART_WD_DEFERRED=1
+				continue
+			fi
 			smart_short_error "Ya hay una prueba en $device; no se interrumpe"
 			return 20
 		fi
+		next+=("$device")
 	done
 
-	for device in "${devices[@]}"; do
+	for device in "${next[@]}"; do
 		smart_short_ctl -t short "$device" || {
 			smart_short_error "No se pudo iniciar la prueba corta en $device"
 			return 20
 		}
+		if [[ "$device" == "${WD_USB_DEVICE:-}" ]]; then
+			touch -- "$SMART_WD_PENDING" || return 20
+		fi
+		pending+=("$device")
 	done
-	sleep 120
+	if [ "${#next[@]}" -ne 0 ]; then
+		sleep 120
+	fi
 
-	for ((attempt = 1; attempt <= 20; attempt++)); do
-		busy=0
-		for device in "${devices[@]}"; do
-			status="$(smart_short_ctl -c "$device" 2>&1)" || return 20
-			if printf '%s\n' "$status" | grep -qi 'in progress'; then
-				busy=1
-			elif ! printf '%s\n' "$status" |
-				grep -Eq 'Self-test execution status:[[:space:]]*\([[:space:]]*0\)'; then
-				smart_short_error "La prueba corta no terminó correctamente en $device"
+	# Los discos internos conservan su espera. El WD dispone de una hora.
+	for ((attempt = 1; ${#pending[@]} > 0; attempt++)); do
+		next=()
+		for device in "${pending[@]}"; do
+			status="$(smart_short_ctl -c "$device")" || return 20
+			if grep -qi 'in progress' <<<"$status"; then
+				limit=20
+				if [[ "$device" == "${WD_USB_DEVICE:-}" ]]; then
+					limit=117
+				fi
+				if [ "$attempt" -lt "$limit" ]; then
+					next+=("$device")
+				elif [[ "$device" == "${WD_USB_DEVICE:-}" ]]; then
+					echo 'ℹ️ USB WD: prueba corta aún en curso; se verificará en la próxima ejecución programada'
+					SMART_WD_DEFERRED=1
+				else
+					smart_short_error "La prueba corta sigue en curso tras el plazo previsto en $device"
+					return 20
+				fi
+				continue
+			fi
+			if [[ "$device" == "${WD_USB_DEVICE:-}" ]]; then
+				rm -f -- "$SMART_WD_PENDING" || return 20
+			fi
+			if ! grep -Eq 'Self-test execution status:[[:space:]]*\([[:space:]]*0\)' <<<"$status"; then
+				smart_short_error "La prueba corta no terminó correctamente en $device: $status"
 				return 20
 			fi
+			smart_short_verify "$device" || return 20
 		done
-		[ "$busy" -eq 0 ] && break
-		if [ "$attempt" -eq 20 ]; then
-			smart_short_error 'La prueba corta sigue en curso tras el plazo previsto'
-			return 20
+		pending=("${next[@]}")
+		if [ "${#pending[@]}" -ne 0 ]; then
+			sleep 30
 		fi
-		sleep 30
 	done
 
-	for device in "${log_devices[@]}"; do
-		log="$(smart_short_ctl -l selftest "$device" 2>&1)" || return 20
-		first="$(printf '%s\n' "$log" | awk '/^# *1[[:space:]]/ {print; exit}')"
-		if [[ "$first" != *Short* || "$first" != *'Completed without error'* ]]; then
-			smart_short_error "El registro no confirma la última prueba corta en $device"
-			return 20
-		fi
-	done
-	for device in "${devices[@]}"; do
-		status="$(smart_short_ctl -H "$device" 2>&1)" || {
-			if [[ "$status" == *FAILED* ]]; then
-				smart_short_error "Salud SMART incorrecta en $device"
-			fi
-			return 20
-		}
-		printf '%s\n' "$status" | grep -q PASSED || return 20
-	done
+	if [ "$SMART_WD_DEFERRED" -eq 1 ]; then
+		return 0
+	fi
 	if [ "${#devices[@]}" -eq 1 ] && [ "${devices[0]}" = "${WD_USB_DEVICE:-}" ]; then
 		echo '✅ USB WD: prueba corta terminada sin errores; salud SMART correcta'
 	elif [ -n "${WD_USB_DEVICE:-}" ]; then
@@ -124,7 +169,7 @@ smart_short_main() {
 		WD_USB_DEVICE=
 	fi
 	smart_short_run || result=$?
-	if [ "$result" -eq 0 ]; then
+	if [ "$result" -eq 0 ] && [ "$SMART_WD_DEFERRED" -eq 0 ]; then
 		smart_short_wd_counters || result=$?
 	fi
 	if [ "$result" -ne 0 ] && [ -x /opt/fumetaos/bin/telegram-notify ]; then

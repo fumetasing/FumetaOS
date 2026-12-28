@@ -1,5 +1,10 @@
 # FumetaOS Changelog
 
+## 2.4.106 — 2026-12-28
+
+- Amplía a una hora la espera de la prueba SMART corta del WD USB. Si el disco sigue ejecutándola, el resultado queda pendiente y se comprueba en la siguiente ejecución programada sin iniciar otra prueba corta sobre el resultado pendiente.
+- Registra el comando, el código de salida y la salida original de `smartctl` cuando falla. Los errores reales siguen generando avisos.
+
 ## 2.4.105 — 2026-12-27
 
 - Retira AdGuard Home de los informes, el vigilante y el actualizador manual de Docker.

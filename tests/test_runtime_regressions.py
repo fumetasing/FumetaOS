@@ -99,8 +99,9 @@ printf '%s\\n' '{"ok":true}'
                 result = self.telegram(body)
                 self.assertNotEqual(result.returncode, 0)
 
-    def long_test(self, status, max_wait=43200, usb_result=0, counters_result=0):
+    def long_test(self, status, max_wait=43200, usb_result=0, counters_result=0, wd_deferred=0):
         self.stub('smartctl', 'exit 99\n')
+        self.stub('telegram-notify', f'cat > "{self.folder}/telegram"\n')
         reply = ('return 1' if status is None else
                  f"echo 'Self-test execution status: ({status}) test result'")
         stub = f'''HDD_DEVICE=hdd
@@ -127,9 +128,10 @@ smartctl_cmd() {{
 '''
         return self.run_script('bin/fumetaos-smart-test', {
             'source /opt/fumetaos/core/common.sh': stub,
-            'source /opt/fumetaos/bin/fumetaos-smart-short-test': 'smart_short_devices() { return '+str(usb_result)+'; }; smart_short_wd_counters() { return '+str(counters_result)+'; }',
+            'source /opt/fumetaos/bin/fumetaos-smart-short-test': f'SMART_WD_DEFERRED={wd_deferred}; smart_short_devices() {{ return {usb_result}; }}; '
+            f'smart_short_wd_counters() {{ return {counters_result}; }}',
             'if [ ! -b "$WD_USB_DEVICE" ]; then': 'if false; then',
-            'TELEGRAM_NOTIFY="/opt/fumetaos/bin/telegram-notify"': 'TELEGRAM_NOTIFY=""',
+            'TELEGRAM_NOTIFY="/opt/fumetaos/bin/telegram-notify"': f'TELEGRAM_NOTIFY="{self.folder}/telegram-notify"',
             'MAX_WAIT_SECONDS=43200': f'MAX_WAIT_SECONDS={max_wait}',
             'LOCK_FILE="/run/lock/fumetaos-smart-test.lock"': f'LOCK_FILE="{self.folder}/test.lock"',
         })
@@ -158,6 +160,13 @@ smartctl_cmd() {{
         result = self.long_test(0, usb_result=20)
         self.assertEqual(result.returncode, 20, result.stdout + result.stderr)
         self.assertIn('USB WD: prueba SMART corta fallida', result.stdout)
+        self.assertIn('USB WD: prueba SMART corta fallida', (self.folder / 'telegram').read_text())
+
+    def test_long_smart_defers_pending_usb_without_telegram(self):
+        result = self.long_test(0, wd_deferred=1, counters_result=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('resultado del WD pendiente', result.stdout)
+        self.assertFalse((self.folder / 'telegram').exists())
 
     def test_long_smart_reports_in_progress_at_deadline(self):
         result = self.long_test(0, max_wait=0)
