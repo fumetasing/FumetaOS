@@ -1,5 +1,9 @@
 # FumetaOS Changelog
 
+## 2.4.107 — 2026-12-29
+
+- Retira la referencia específica a Immich del informe de aplicaciones.
+
 ## 2.4.106 — 2026-12-28
 
 - Amplía a una hora la espera de la prueba SMART corta del WD USB. Si el disco sigue ejecutándola, el resultado queda pendiente y se comprueba en la siguiente ejecución programada sin iniciar otra prueba corta sobre el resultado pendiente.

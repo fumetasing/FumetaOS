@@ -25,9 +25,6 @@ declare -A IMAGE_VERSION
 
 app_name() {
 	case "$1" in
-	big-bear-immich)
-		echo "Immich"
-		;;
 	big-bear-syncthing)
 		echo "Syncthing"
 		;;
@@ -53,9 +50,6 @@ app_name() {
 
 app_description() {
 	case "$1" in
-	big-bear-immich)
-		echo "Almacenamiento de fotos y vídeos"
-		;;
 	big-bear-syncthing)
 		echo "Sincronización de archivos entre dispositivos"
 		;;
@@ -74,10 +68,6 @@ main_container() {
 	local first_container=""
 
 	case "$project" in
-	big-bear-immich)
-		echo "immich-server"
-		return
-		;;
 	big-bear-syncthing)
 		echo "big-bear-syncthing"
 		return
@@ -114,10 +104,6 @@ app_port() {
 	local ports
 
 	case "$project" in
-	big-bear-immich)
-		echo "2283"
-		return
-		;;
 	big-bear-syncthing)
 		echo "8384"
 		return
