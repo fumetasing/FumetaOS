@@ -26,8 +26,8 @@ HDD_MODEL="Seagate 2 TB"
 # Temperatura
 ###########################################################
 
-CPU_WARNING=80
-CPU_CRITICAL=85
+CPU_WARNING=85
+CPU_CRITICAL=90
 
 ###########################################################
 # Disco

@@ -2,7 +2,7 @@
 
 ## 2.4.108 — 2027-01-01
 
-- Avisa en amarillo cuando la CPU alcanza los 80 °C y en rojo desde los 85 °C.
+- Avisa en amarillo cuando la CPU alcanza los 85 °C y en rojo desde los 90 °C.
 
 ## 2.4.107 — 2026-12-29
 
