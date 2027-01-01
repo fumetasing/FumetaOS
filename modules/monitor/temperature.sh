@@ -27,7 +27,7 @@ elif [ "$TEMP" -lt "$CPU_CRITICAL" ]; then
 	if [ "$WATCH" -eq 0 ]; then
 		echo "🌡️ CPU: ${TEMP}°C 🟡"
 	else
-		echo "CPU a ${TEMP}°C"
+		echo "🟡 CPU a ${TEMP}°C"
 	fi
 
 	exit 10
@@ -35,7 +35,7 @@ else
 	if [ "$WATCH" -eq 0 ]; then
 		echo "🌡️ CPU: ${TEMP}°C 🔴"
 	else
-		echo "CPU a ${TEMP}°C"
+		echo "🔴 CPU a ${TEMP}°C"
 	fi
 
 	exit 20
